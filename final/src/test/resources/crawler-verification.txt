@@ -1,0 +1,78 @@
+Boogle 爬蟲驗收與實測紀錄
+實測日期：2026-12-10（Asia/Taipei）
+環境：Windows、Temurin JDK 21.0.8；使用專案 HTMLHandler 實際下載與解析。
+
+分工對照
+使用者指定工作為「爬蟲」。目前 README 將此工作列為 B，負責 HTMLHandler；
+C 在 README 中為搜尋流程與整合。本次僅完成爬蟲及其測試，未修改共用設定、
+搜尋流程、計分核心或前端，也未呼叫 Tavily API。
+
+實作與報告段落（3.4 Task / HTMLHandler）
+HTMLHandler 使用 java.net.http.HttpClient 下載網頁，連線與請求皆設為 10 秒逾時，
+支援重新導向；連線失敗或非 2xx 回應時回傳空字串，中斷時保留執行緒中斷狀態。
+編碼依序採 HTTP Content-Type、HTML meta charset / http-equiv、UTF-8，支援 Big5。
+每次搜尋的 HTMLHandler 以 ConcurrentHashMap.computeIfAbsent 共用下載結果，
+避免多執行緒重複下載相同網址；失敗結果也快取。新實體代表新的搜尋快取。
+使用 JDK HTML parser 解析標籤並解碼實體；先移除 script、style、template 與註解，
+再抽出本文，保留區塊間空白與行內文字連續性。標題採第一個非空 title，避免混入
+SVG 圖示標題；缺標題時採網域名稱。
+子頁僅收同一 host 的 HTTP(S) 連結，解析相對網址、查詢參數、去除 fragment，
+使用 LinkedHashSet 去重並保留原順序，排除圖片、PDF、壓縮檔、影音與常見附件。
+相關搜尋使用 Google 自動完成，以既有 Jackson 相依套件解析 JSON，最多十個，
+保留順序並去重；錯誤或非預期格式回傳空清單。既有公開方法簽章全部保留。
+
+離線測試
+HTMLHandlerTest 已移除 @Disabled：原有五項驗收與新增四項測試全部通過。
+新增測試涵蓋 HTML entities、行內與區塊文字、SVG 標題、查詢參數分頁、無效連結、
+附件與外站過濾、Big5 meta 與 header 優先序、重新導向、HTTP 503、十二個併發
+請求只下載一次、不同實體快取隔離、相關搜尋 URL 編碼、去重、上限與失敗處理。
+下載測試以本機 HttpServer 執行，相關搜尋使用替身，不依賴外站或 API key。
+全專案結果：31 項，12 項成功、19 項原有停用，失敗 0、錯誤 0；BUILD SUCCESS。
+
+五個指定網站（依 SearchKeywordCommand 的網址，未變更種子）
+
+1. 毛起來幸福站
+   https://www.muxinpet.com/
+   結果：Java TLS 憑證驗證失敗（PKIX path building failed）。
+   HTMLHandler 回傳空字串，標題退回 www.muxinpet.com。
+   無法據此判定是否動態載入；需由整合者在 Demo 環境確認憑證鏈／信任存放區。
+
+2. 台灣善牧
+   https://www.goodshepherd.org.tw/contents/project_ct?page=1&p_id=2
+   結果：HTML 161,908 字元、解析文字 12,904 字元、站內連結 64 個。
+   標題：為孩子「家」點希望－支持中途之家照顧計劃。
+   原始 HTML 已含大量內容，基本文字解析不依賴 JavaScript。
+   注意：實際是兒少中途之家捐款頁，與犬隻領養主題不符；建議 C 確認種子網址。
+
+3. 全國動物收容管理系統
+   https://www.pet.gov.tw/AnimalApp/AnnounceMent.aspx?PageType=Adopt
+   結果：HTML 114,257 字元、解析文字 693 字元、站內連結 8 個、script 31 個。
+   原始 HTML 解析到查詢條件、登入介面與「動物照片／詳細資料」框架，沒有實際
+   犬隻清單文字。這是本次觀察到的動態載入限制：單靠原始 HTML 無法取得個體資料。
+   動態機制仍需瀏覽器網路面板確認，不能僅以 script 數量斷定全部內容由 JS 產生。
+
+4. PACK 巴克幫
+   https://packtw.org/find-a-dog
+   結果：HTML 約 274,469 字元、解析文字 5,916 字元、站內連結 112 個。
+   標題：領養狗狗 - 巴克幫。
+   原始 HTML 已有金寶、小狗、綠豆等犬隻名稱與年齡／體重資料，可直接計分。
+   有 JavaScript 不代表主要內容必須動態載入；本次基本犬隻清單不受此限制。
+
+5. 高雄市動物保護處
+   https://livestock.kcg.gov.tw/Pets/DongwuShourong
+   結果：HTML 77,106 字元、解析文字 2,803 字元、站內連結 109 個。
+   標題：動物收容 - 高雄市動物保護處。
+   可直接取得收容／領養導覽及說明文字；本網址不是完整犬隻明細清單。
+   若領養明細位於外站，本模組依約定會排除外站連結。
+
+相關搜尋實測
+查詢「認養狗」成功取得十個建議，包含「認養狗狗 線上」「認養狗狗條件」
+與「認養狗狗注意事項」。結果可能隨時間變動，不寫死在測試中。
+
+整合注意事項
+本模組不執行 JavaScript，也不展開按鈕事件所生成的 URL。動態明細不會被計分。
+AbstractCommand.relatedTerms() 目前仍預設空清單，需由 C 的搜尋流程決定何時呼叫
+deriveRelativeKeywords(query)；本次依分工未修改 logic/。
+Windows 的 mvnw.cmd 在目前環境於 (Get-Item $MAVEN_M2_PATH).Target[0] 報錯，
+本次以已下載的 Maven 3.10.0 bin/mvn.cmd 執行測試。未修改共用 wrapper 或 pom.xml。
+網站字元數／連結數為當次觀察值，非固定驗收門檻；請於 Demo 前重測外站可用性。
