@@ -1,0 +1,100 @@
+package com.example.boogle.bo;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.example.boogle.service.HTMLHandler;
+
+/**
+ * Node：一個 Node 就是一個網頁。
+ *
+ * 負責：A（計分核心）    對應報告：3.3 Business Object › Node
+ *
+ * TODO(A)
+ *  [ ] calculateSum()：sum = ownScore() + 0.5 × 各子頁 sum
+ *  [ ] （加分）子頁連結排序：連結文字含關鍵字的子頁排前面，選單連結排後面
+ *  [ ] （可考慮）每個子頁的貢獻不超過本頁 ownScore，避免網站只靠子頁數量取勝
+ *
+ * fixture() 只給 mock 模式和測試用，請不要刪。
+ */
+public class Node {
+    /** 子頁分數加回父節點時的折扣。 */
+    public static final double CHILD_DISCOUNT = 0.5;
+
+    // 網頁名稱，取自網頁標題
+    private String name;
+    // 網址
+    private final String url;
+    // 父節點，首頁為 null
+    private final Node parent;
+    // 子頁
+    private final List<Node> children = new ArrayList<>();
+    // 本頁的各個關鍵字與次數
+    private final List<Keyword> keywords = new ArrayList<>();
+    // 本頁找到的子頁連結，交給 Tree 展開
+    private List<String> subLinks = new ArrayList<>();
+    // 本頁加上子頁的加權總分
+    private double sum;
+
+    /** 建構子；複製一份 keywords 給本頁計數。 */
+    public Node(String url, Node parent, List<Keyword> keywords) {
+        this.url = url;
+        this.parent = parent;
+        for (Keyword k : keywords) this.keywords.add(k.copy());
+    }
+
+    /** 呼叫 HTMLHandler 下載本頁，取得 name 與 subLinks，並計算各關鍵字次數。 */
+    public void buildKeywords(HTMLHandler h) {
+        String html = h.getHTML(url);
+        name = h.getPageName(html, url);
+        String body = h.getBody(html);
+        for (Keyword k : keywords) k.countIn(body);
+        subLinks = h.getSubLink(html, url);
+    }
+
+    /** 本頁各關鍵字分數加總。 */
+    public double ownScore() {
+        double s = 0;
+        for (Keyword k : keywords) s += k.getScore();
+        return s;
+    }
+
+    /** sum = ownScore() + 0.5 × 各子頁 sum，回傳給 Tree。 */
+    public double calculateSum() {
+        // TODO(A)：加上子頁分數 × CHILD_DISCOUNT
+        sum = ownScore();
+        return sum;
+    }
+
+    /** 所在層數，首頁為 0。 */
+    public int getLevel() {
+        return parent == null ? 0 : parent.getLevel() + 1;
+    }
+
+    /** 是否為首頁。 */
+    public boolean isRoot() {
+        return parent == null;
+    }
+
+    /** 只給 mock 模式和測試用：直接建立一個已計分的節點，不連網。 */
+    public static Node fixture(String name, String url, Node parent, List<Keyword> countedKeywords, double sum) {
+        Node n = new Node(url, parent, List.of());
+        n.name = name;
+        n.keywords.addAll(countedKeywords);
+        n.sum = sum;
+        if (parent != null) parent.addChild(n);
+        return n;
+    }
+
+    void addChild(Node child) {
+        children.add(child);
+    }
+
+    public String getName()            { return name == null ? url : name; }
+    public String getUrl()             { return url; }
+    public Node getParent()            { return parent; }
+    public List<Node> getChildren()    { return children; }
+    public List<Keyword> getKeywords() { return keywords; }
+    public List<String> getSubLinks()  { return subLinks; }
+    public double getSum()             { return sum; }
+}

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<!-- 負責：D（前端）。TODO(D)：排版、相關搜尋區、明細收合 -->
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>搜尋結果</title>
+    <style>
+        body { font-family: sans-serif; max-width: 900px; margin: 30px auto; padding: 0 16px; }
+        input[type=text] { width: 420px; padding: 8px 16px; font-size: 16px;
+                           border: 1px solid #ccc; border-radius: 20px; }
+        select, button { padding: 8px 14px; border-radius: 20px; }
+        button { border: none; background: #4285f4; color: white; cursor: pointer; }
+        .meta { color: #666; font-size: 14px; margin: 12px 0 20px; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border-bottom: 1px solid #eee; padding: 8px; text-align: left; vertical-align: top; }
+        .score { font-weight: bold; }
+        .url { color: #006621; font-size: 13px; word-break: break-all; }
+        details { font-size: 13px; color: #444; margin-top: 4px; }
+        .related a { display: inline-block; margin: 4px 8px 4px 0; }
+        .empty { color: #888; margin-top: 40px; font-size: 18px; }
+    </style>
+</head>
+<body>
+    <form action="/search" method="get">
+        <input type="text" name="q" th:value="${q}">
+        <select name="mode">
+            <option value="S" th:selected="${mode == 'S'}">指定網站</option>
+            <option value="T" th:selected="${mode == 'T'}">Tavily 搜尋</option>
+        </select>
+        <button type="submit">搜尋</button>
+    </form>
+
+    <div th:if="${error}" class="empty" th:text="${error}"></div>
+
+    <div th:if="${report != null}">
+        <div class="meta">
+            來源：<span th:text="${report.source}"></span>
+            ｜<span th:text="${#lists.size(report.ranking)}"></span> 個網站
+            ｜耗時 <span th:text="${#numbers.formatDecimal(report.elapsedMs / 1000.0, 1, 1)}"></span> 秒
+        </div>
+
+        <div th:if="${#lists.isEmpty(report.ranking)}" class="empty">沒有找到結果</div>
+
+        <table th:unless="${#lists.isEmpty(report.ranking)}">
+            <tr><th>名次</th><th>網站</th><th>總分</th></tr>
+            <tr th:each="tree, stat : ${report.ranking}">
+                <td th:text="${stat.count}"></td>
+                <td>
+                    <a th:href="${tree.bestPage().url}" th:text="${tree.name}" target="_blank"></a>
+                    <div class="url" th:text="${tree.root.url}"></div>
+                    <details>
+                        <summary>各頁明細</summary>
+                        <div th:each="node : ${tree.toList()}">
+                            <span th:text="${node.root} ? '[首頁]' : '└ 子頁'"></span>
+                            <span th:text="${node.name}"></span>：
+                            <span th:text="${#numbers.formatDecimal(node.ownScore(), 1, 1)}"></span> 分
+                            （<span th:each="k, ks : ${node.keywords}"
+                                    th:text="${k.name} + '=' + ${k.count} + (${ks.last} ? '' : '、')"></span>）
+                        </div>
+                    </details>
+                </td>
+                <td class="score" th:text="${#numbers.formatDecimal(tree.score, 1, 1)}"></td>
+            </tr>
+        </table>
+
+        <div class="related" th:unless="${#lists.isEmpty(report.relatedTerms)}">
+            <h3>相關搜尋</h3>
+            <a th:each="term : ${report.relatedTerms}" th:text="${term}"
+               th:href="@{/search(q=${term}, mode='T')}"></a>
+        </div>
+    </div>
+</body>
+</html>

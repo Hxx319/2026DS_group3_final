@@ -1,0 +1,61 @@
+package com.example.boogle.bo;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
+
+/** A 的驗收測試：Keyword。完成 parse() 與 countIn() 後，刪掉 @Disabled 那一行。 */
+@Disabled("A：完成 Keyword 後刪掉這行")
+class KeywordTest {
+
+    @Test
+    void parseReadsWeightAfterColon() {
+        Keyword k = Keyword.parse("送養:3");
+        assertEquals("送養", k.getName());
+        assertEquals(3.0, k.getWeight(), 1e-9);
+    }
+
+    @Test
+    void parseAcceptsFullWidthColonAndNegativeWeight() {
+        Keyword k = Keyword.parse("販售：-1");
+        assertEquals("販售", k.getName());
+        assertEquals(-1.0, k.getWeight(), 1e-9);
+    }
+
+    @Test
+    void parseKeepsQuotedPhraseAsOneKeyword() {
+        Keyword k = Keyword.parse("\"流浪 動物\":1.5");
+        assertEquals("流浪 動物", k.getName());
+        assertEquals(1.5, k.getWeight(), 1e-9);
+    }
+
+    @Test
+    void parseUsesDefaultWeightWhenMissing() {
+        assertEquals(2.0, Keyword.parse("送養").getWeight(), 1e-9);
+        assertEquals(1.0, Keyword.parse("柴犬").getWeight(), 1e-9);
+    }
+
+    @Test
+    void countInCountsNonOverlappingOccurrences() {
+        Keyword k = new Keyword("送養", 2.0);
+        k.countIn("送養送養狗，歡迎送養");
+        assertEquals(3, k.getCount());
+        assertEquals(6.0, k.getScore(), 1e-9);
+    }
+
+    @Test
+    void countInIgnoresEnglishCase() {
+        Keyword k = new Keyword("Dog", 1.0);
+        k.countIn("dog DOG Dog");
+        assertEquals(3, k.getCount());
+    }
+
+    @Test
+    void countInResetsBetweenCalls() {
+        Keyword k = new Keyword("狗", 1.0);
+        k.countIn("狗狗狗");
+        k.countIn("狗");
+        assertEquals(1, k.getCount());
+    }
+}

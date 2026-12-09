@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>My Search</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; margin-top: 150px; }
+        h1 { font-size: 56px; color: #4285f4; }
+        input[type=text] { width: 480px; padding: 12px 20px; font-size: 18px;
+                           border: 1px solid #ccc; border-radius: 24px; }
+        button { padding: 12px 24px; font-size: 16px; border-radius: 24px;
+                 border: none; background: #4285f4; color: white; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>Boogle</h1>
+    <form action="/search" method="get">
+        <input type="text" name="q" placeholder="輸入關鍵字…" autofocus>
+        <button type="submit">搜尋</button>
+    </form>
+</body>
+</html>
