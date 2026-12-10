@@ -36,26 +36,24 @@ public class Keyword {
     }
 
     /** 把「送養:2」轉成 Keyword，沒寫權重時套用 DEFAULT_WEIGHTS。 */
-    public static Keyword parse(String token) {
-        // TODO(A)：解析冒號後面的權重；目前只用預設權重
-       String raw = token.trim();
+   public static Keyword parse(String token) {
+        String raw = token.trim();
         int colonIdx = Math.max(raw.lastIndexOf(':'), raw.lastIndexOf('：'));
 
-        String rawName;
+        String rawName = raw;
         Double parsedWeight = null;
 
-        if (colonIdx != -1) {
-            rawName = raw.substring(0, colonIdx).trim();
+        if (colonIdx > 0 && colonIdx < raw.length() - 1) {
+            String candidateName = raw.substring(0, colonIdx).trim();
             String weightStr = raw.substring(colonIdx + 1).trim();
             if (!weightStr.isEmpty()) {
                 try {
                     parsedWeight = Double.parseDouble(weightStr);
+                    rawName = candidateName;
                 } catch (NumberFormatException ignored) {
-                    // 若冒號後不是合法數字，退回預設權重
+                    // 冒號後方不是合法數字（例如 "流浪:動物"），保留整段字串作為關鍵字
                 }
             }
-        } else {
-            rawName = raw;
         }
 
         // 去除前後成對雙引號，例如 "\"流浪 動物\"" -> "流浪 動物"
@@ -69,7 +67,6 @@ public class Keyword {
 
         return new Keyword(rawName, weight);
     }
-
     /** 計算 name 在文字中出現幾次，存入 count（不重疊、英文不分大小寫）。 */
     public void countIn(String text) {
         if (text == null || name == null || name.isEmpty()) {

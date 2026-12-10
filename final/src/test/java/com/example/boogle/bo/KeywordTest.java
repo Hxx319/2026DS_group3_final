@@ -63,4 +63,10 @@ class KeywordTest {
         k.countIn("送養送養狗");
         assertEquals(2, k.getCount());
     }
+    @Test
+void parseKeepsFullNameWhenSuffixIsNotNumeric() {
+    Keyword kw = Keyword.parse("流浪:動物");
+    assertEquals("流浪:動物", kw.getName());
+    assertEquals(1.0, kw.getWeight(), 1e-9);
+}
 }
