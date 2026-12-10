@@ -2,7 +2,6 @@ package com.example.boogle.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import com.example.boogle.bo.Keyword;
@@ -10,7 +9,6 @@ import com.example.boogle.logic.Facade;
 import com.example.boogle.service.TavilySearchService;
 
 /** D 的驗收測試：SearchController.parseInput()。 */
-@Disabled("D：完成 parseInput() 後刪掉這行")
 class SearchControllerTest {
 
     private final SearchController c = new SearchController(new Facade(new TavilySearchService()));

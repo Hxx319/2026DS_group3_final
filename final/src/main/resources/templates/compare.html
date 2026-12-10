@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!-- 負責：D（前端）。對照頁：左＝搜尋引擎原本的順序，右＝Boogle 的排名 -->
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('排名對照')}"></head>
+<body>
+<div class="wrap">
+    <form th:replace="~{fragments :: searchForm(${q}, ${mode})}"></form>
+
+    <div th:if="${error}" class="message error">
+        <div th:text="${error}"></div>
+        <p><a th:href="@{/}">回首頁</a></p>
+    </div>
+
+    <div th:if="${report != null}">
+        <p class="meta">
+            <a th:href="@{/search(q=${q}, mode=${mode})}">← 回到搜尋結果</a>
+            ｜來源：<span th:text="${report.source}"></span>
+        </p>
+        <div th:if="${#lists.isEmpty(report.ranking)}" class="message empty">沒有找到結果，無法對照。</div>
+
+        <div th:unless="${#lists.isEmpty(report.ranking)}"
+             style="display:grid; grid-template-columns:1fr 1fr; gap:24px;">
+            <div>
+                <h3>搜尋引擎原本的順序</h3>
+                <table>
+                    <tr th:each="seed, stat : ${report.originalOrder}">
+                        <td class="rank" th:text="${stat.count}"></td>
+                        <td>
+                            <div th:text="${seed.name}"></div>
+                            <div class="url" th:text="${seed.url}"></div>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+            <div>
+                <h3>Boogle 的排名</h3>
+                <table>
+                    <tr th:each="tree, stat : ${report.ranking}"
+                        th:with="old=${originalRank.get(tree.root.url)}">
+                        <td class="rank top" th:text="${stat.count}"></td>
+                        <td>
+                            <div th:text="${tree.name}"></div>
+                            <div class="url" th:text="${tree.root.url}"></div>
+                            <div class="meta" style="margin:2px 0 0;">
+                                總分 <b th:text="${#numbers.formatDecimal(tree.score, 1, 1)}"></b>
+                                <span th:if="${old == null}">｜原本不在順序中</span>
+                                <span th:if="${old != null and old > stat.count}" style="color:#0b8043;"
+                                      th:text="'｜▲ 上升 ' + ${old - stat.count} + ' 名（原第 ' + ${old} + '）'"></span>
+                                <span th:if="${old != null and old < stat.count}" style="color:#c5221f;"
+                                      th:text="'｜▼ 下降 ' + ${stat.count - old} + ' 名（原第 ' + ${old} + '）'"></span>
+                                <span th:if="${old != null and old == stat.count}">｜名次不變</span>
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<div th:replace="~{fragments :: loading}"></div>
+</body>
+</html>
