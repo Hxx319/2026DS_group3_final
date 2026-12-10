@@ -4,16 +4,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import com.example.boogle.bo.Keyword;
+import com.example.boogle.service.HTMLHandler;
 import com.example.boogle.service.TavilySearchService;
 
-/** C 的驗收測試：Facade 與 Command。用假的 Tavily，不需要 API key、不耗額度。 */
+/** C 的驗收測試：Facade 與 Command。用假的 Tavily 與假的 HTMLHandler，不需要 API key、不連網。 */
 class CommandTest {
 
     /** 假的 Tavily：記下收到的查詢，回傳事先準備的結果。 */
@@ -31,16 +33,71 @@ class CommandTest {
         }
     }
 
+    /** 假的 HTMLHandler：每頁停 delayMs 毫秒；網址含 "boom" 就丟例外。 */
+    static class FakeHtml extends HTMLHandler {
+        final long delayMs;
+        List<String> related = List.of("相關 1", "相關 2");
+
+        FakeHtml(long delayMs) { this.delayMs = delayMs; }
+
+        @Override
+        public String getHTML(String url) {
+            if (url.contains("boom")) throw new IllegalStateException("模擬爬蟲出錯");
+            try {
+                Thread.sleep(delayMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return "<html><head><title>" + url + "</title></head><body>狗 狗 送養</body></html>";
+        }
+
+        @Override public String getBody(String html) { return "狗 狗 送養"; }
+        @Override public String getPageName(String html, String url) { return url; }
+        @Override public List<String> getSubLink(String html, String baseUrl) { return new ArrayList<>(); }
+        @Override public List<String> deriveRelativeKeywords(String query) { return related; }
+    }
+
+    /**
+     * 測試用 Command：排名指定的網址，爬蟲換成 FakeHtml。
+     * createHtmlHandler() 在建構子執行前就會被呼叫，所以每頁的延遲用子類別寫死。
+     */
+    static class FixedCommand extends AbstractCommand {
+        private final List<Seed> seeds = new ArrayList<>();
+
+        FixedCommand(String... urls) {
+            for (String u : urls) seeds.add(new Seed(u, u));
+        }
+
+        @Override protected HTMLHandler createHtmlHandler() { return new FakeHtml(0); }
+        @Override protected List<Seed> collectSeeds(Keyword... keywords) { return seeds; }
+    }
+
+    /** 每頁要 1 秒的版本。 */
+    static class SlowCommand extends FixedCommand {
+        SlowCommand(String... urls) { super(urls); }
+        @Override protected HTMLHandler createHtmlHandler() { return new FakeHtml(1000); }
+    }
+
+    /** 用 FakeHtml 的 TavilySearchCommand。 */
+    static class TestTavilyCommand extends TavilySearchCommand {
+        TestTavilyCommand(TavilySearchService t) { super(t); }
+        @Override protected HTMLHandler createHtmlHandler() { return new FakeHtml(0); }
+    }
+
+    // ---------- 原本的 3 個驗收測試 ----------
+
     @Test
     void facadeRejectsUnknownSignal() {
         Facade f = new Facade(new FakeTavily());
         assertThrows(IllegalArgumentException.class, () -> f.execute("X", new Keyword("狗", 1)));
+        assertThrows(IllegalArgumentException.class, () -> f.execute("", new Keyword("狗", 1)));
+        assertThrows(IllegalArgumentException.class, () -> f.execute(null, new Keyword("狗", 1)));
     }
 
     @Test
     void tavilyQueryUsesOnlyPositiveKeywordsAndKeepsOriginalOrder() {
         FakeTavily tavily = new FakeTavily();
-        Report r = new TavilySearchCommand(tavily).execute(new Keyword("狗", 1), new Keyword("販售", -1));
+        Report r = new TestTavilyCommand(tavily).execute(new Keyword("狗", 1), new Keyword("販售", -1));
         assertEquals("狗", tavily.lastQuery);
         assertEquals(8, r.getRanking().size());                       // 只取前 8 筆
         assertEquals("http://localhost:1/1", r.getOriginalOrder().get(0).getUrl());
@@ -48,12 +105,47 @@ class CommandTest {
     }
 
     @Test
-    @Disabled("C：完成錯誤處理後刪掉這行")
     void tavilyFailureGivesEmptyReportInsteadOfCrashing() {
         FakeTavily tavily = new FakeTavily();
         tavily.failWith = new RuntimeException("401 Unauthorized");
-        Report r = new TavilySearchCommand(tavily).execute(new Keyword("狗", 1));
+        Report r = new TestTavilyCommand(tavily).execute(new Keyword("狗", 1));
         assertEquals(0, r.getRanking().size());
         assertTrue(r.getSource().contains("無法使用"));
+        assertTrue(r.getRelatedTerms().isEmpty());
+    }
+
+    // ---------- 執行緒池 ----------
+
+    @Test
+    void sitesAreBuiltInParallel() {
+        // 5 個網站各要 1 秒；依序做要 5 秒，平行做應該 2 秒內完成
+        SlowCommand cmd = new SlowCommand("http://a", "http://b", "http://c", "http://d", "http://e");
+        Report r = cmd.execute(new Keyword("狗", 1));
+        assertEquals(5, r.getRanking().size());
+        assertTrue(r.getElapsedMs() < 2500, "花了 " + r.getElapsedMs() + " ms，看起來沒有平行處理");
+    }
+
+    @Test
+    void oneFailingSiteDoesNotStopOthers() {
+        FixedCommand cmd = new FixedCommand("http://a", "http://boom", "http://c");
+        Report r = cmd.execute(new Keyword("狗", 1));
+        assertEquals(2, r.getRanking().size());
+        assertEquals(1, cmd.getFailures().size());
+        assertTrue(cmd.getFailures().get(0).contains("http://boom"));
+        assertEquals(3, r.getOriginalOrder().size());                 // 原本的順序仍保留全部網站
+    }
+
+    // ---------- 相關搜尋 ----------
+
+    @Test
+    void tavilyCommandAsksHtmlHandlerForRelatedTerms() {
+        Report r = new TestTavilyCommand(new FakeTavily()).execute(new Keyword("狗", 1));
+        assertEquals(List.of("相關 1", "相關 2"), r.getRelatedTerms());
+    }
+
+    @Test
+    void phraseAndNegativeKeywordsInQuery() {
+        assertEquals("流浪 動物 送養",
+                TavilySearchCommand.buildQuery(new Keyword("流浪 動物", 1.5), new Keyword("販售", -1), new Keyword("送養", 2)));
     }
 }

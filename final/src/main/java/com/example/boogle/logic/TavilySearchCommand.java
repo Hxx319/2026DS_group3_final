@@ -1,6 +1,7 @@
 package com.example.boogle.logic;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.StringJoiner;
@@ -15,17 +16,21 @@ import com.example.boogle.service.TavilySearchService;
  * 負責：C（搜尋流程）
  *
  * TODO(C)
- *  [ ] 沒設定 TAVILY_API_KEY 或 Tavily 出錯時，回傳空清單並在 sourceName() 說明原因
- *  [ ] 相關搜尋：relatedTerms() 改成呼叫 HTMLHandler.deriveRelativeKeywords(query)（等 B 完成）
- *  [ ] 跟 Google 比較：10 個查詢 × 前 5 筆，算 Precision@5，結果寫進報告
+ *  [x] 沒設定 TAVILY_API_KEY 或 Tavily 出錯時，回傳空清單並在 sourceName() 說明原因
+ *  [x] 相關搜尋：relatedTerms() 改成呼叫 HTMLHandler.deriveRelativeKeywords(query)
+ *  [ ] 跟 Tavily 原始排名比較：10 個查詢 × 前 5 筆，算 Precision@5，結果寫進報告（工具見 eval/README.md）
  */
 public class TavilySearchCommand extends AbstractCommand {
 
     /** 取前幾筆搜尋結果來排名。 */
-    private static final int MAX_RESULTS = 8;
+    public static final int MAX_RESULTS = 8;
+    /** 搜尋失敗時，sourceName() 會包含這段文字，前端可以用來判斷要不要顯示錯誤提示。 */
+    public static final String UNAVAILABLE = "搜尋服務暫時無法使用";
 
     private final TavilySearchService tavily;
     private String query = "";
+    // Tavily 失敗的原因；null 代表沒有出錯
+    private String error;
 
     public TavilySearchCommand(TavilySearchService tavily) {
         this.tavily = tavily;
@@ -34,28 +39,55 @@ public class TavilySearchCommand extends AbstractCommand {
     @Override
     protected List<Seed> collectSeeds(Keyword... keywords) {
         query = buildQuery(keywords);
+        error = null;
         List<Seed> seeds = new ArrayList<>();
         if (query.isEmpty()) return seeds;
-        for (Map.Entry<String, String> e : tavily.search(query).entrySet()) {
+
+        Map<String, String> results;
+        try {
+            results = tavily.search(query);
+        } catch (RuntimeException e) {
+            // 金鑰沒設、金鑰錯、額度用完、連不上……都不讓整個網頁掛掉，改成回傳空結果並說明原因
+            error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            System.err.println("[Tavily 失敗] " + error);
+            return seeds;
+        }
+
+        for (Map.Entry<String, String> e : results.entrySet()) {
             if (seeds.size() >= MAX_RESULTS) break;
             seeds.add(new Seed(e.getValue(), e.getKey()));   // key 是網址，value 是標題
         }
         return seeds;
     }
 
+    /** 相關搜尋由 B 的 HTMLHandler 提供；搜尋失敗或出錯時回傳空清單，不影響排名結果。 */
     @Override
     protected List<String> relatedTerms() {
-        // TODO(C)：return html.deriveRelativeKeywords(query);
-        return super.relatedTerms();
+        if (query.isEmpty() || error != null) return Collections.emptyList();
+        try {
+            List<String> terms = html.deriveRelativeKeywords(query);
+            return terms == null ? Collections.emptyList() : terms;
+        } catch (RuntimeException e) {
+            System.err.println("[相關搜尋失敗] " + e.getMessage());
+            return Collections.emptyList();
+        }
     }
 
     @Override
     protected String sourceName() {
+        if (error != null) {
+            return "Tavily 搜尋「" + query + "」：" + UNAVAILABLE + "（" + error + "）";
+        }
         return "Tavily 搜尋「" + query + "」";
     }
 
+    /** Tavily 是否出錯（給前端或評估程式判斷用）。 */
+    public boolean hasError() {
+        return error != null;
+    }
+
     /** 只用正權重的詞組查詢；負權重的詞（例如 販售:-1）只用來扣分，不放進查詢。 */
-    private static String buildQuery(Keyword... keywords) {
+    static String buildQuery(Keyword... keywords) {
         StringJoiner sj = new StringJoiner(" ");
         for (Keyword k : keywords) {
             if (k.getWeight() > 0) sj.add(k.getName());
