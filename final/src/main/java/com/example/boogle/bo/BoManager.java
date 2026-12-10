@@ -7,11 +7,6 @@ import java.util.List;
  * BoManager：管理本次搜尋所有網站的 Tree，並負責排名。
  *
  * 負責：A（計分核心）    對應報告：3.3 Business Object › BoManager
- *
- * TODO(A)
- *  [ ] getBo()：依總分由高到低排序；同分時 bestPage 的 ownScore 高者在前
- *  [ ] 排序自己實作（例如 QuickSort），不要用 List.sort 或 Collections.sort：
- *      這是資料結構課，報告和 Demo 要能說明用了什麼演算法
  */
 public class BoManager {
     // 存放本次搜尋所有網站的 Tree
@@ -27,9 +22,52 @@ public class BoManager {
         boPool.clear();
     }
 
-    /** Command 呼叫以取得 Bo：依總分排序後回傳。 */
+    /** Command 呼叫以取得 Bo：依總分由高到低排序後回傳（使用 QuickSort）。 */
     public synchronized List<Tree> getBo() {
-        // TODO(A)：自己實作排序
-        return new ArrayList<>(boPool);
+        List<Tree> result = new ArrayList<>(boPool);
+        if (result.size() > 1) {
+            quickSort(result, 0, result.size() - 1);
+        }
+        return result;
+    }
+
+    /** QuickSort 主遞迴函式（降冪排列）。 */
+    private void quickSort(List<Tree> list, int low, int high) {
+        if (low < high) {
+            int pivotIdx = partition(list, low, high);
+            quickSort(list, low, pivotIdx - 1);
+            quickSort(list, pivotIdx + 1, high);
+        }
+    }
+
+    /** Lomuto 分割法：將排名應該在 pivot 前面的元素移到左側。 */
+    private int partition(List<Tree> list, int low, int high) {
+        Tree pivot = list.get(high);
+        int i = low - 1;
+        for (int j = low; j < high; j++) {
+            if (comesBefore(list.get(j), pivot)) {
+                i++;
+                swap(list, i, j);
+            }
+        }
+        swap(list, i + 1, high);
+        return i + 1;
+    }
+
+    /** 判斷 a 是否應排在 b 前面：總分高者優先；同分時 bestPage 的 ownScore 高者優先。 */
+    private boolean comesBefore(Tree a, Tree b) {
+        int scoreCmp = Double.compare(a.getScore(), b.getScore());
+        if (scoreCmp != 0) {
+            return scoreCmp > 0;
+        }
+        return Double.compare(a.bestPage().ownScore(), b.bestPage().ownScore()) > 0;
+    }
+
+    private void swap(List<Tree> list, int i, int j) {
+        if (i != j) {
+            Tree temp = list.get(i);
+            list.set(i, list.get(j));
+            list.set(j, temp);
+        }
     }
 }

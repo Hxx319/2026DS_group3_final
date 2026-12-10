@@ -6,11 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
-import org.junit.jupiter.api.Disabled;
+
 import org.junit.jupiter.api.Test;
 
 /** A 的驗收測試：Node、Tree。用 FakeHTMLHandler，不需要網路、也不用等 B。 */
-@Disabled("A：完成 Node、Tree 後刪掉這行")
+
 class TreeTest {
 
     private static final List<Keyword> KWS = List.of(new Keyword("送養", 2.0));
