@@ -38,14 +38,55 @@ public class Keyword {
     /** 把「送養:2」轉成 Keyword，沒寫權重時套用 DEFAULT_WEIGHTS。 */
     public static Keyword parse(String token) {
         // TODO(A)：解析冒號後面的權重；目前只用預設權重
-        String name = token.trim();
-        return new Keyword(name, DEFAULT_WEIGHTS.getOrDefault(name, 1.0));
+       String raw = token.trim();
+        int colonIdx = Math.max(raw.lastIndexOf(':'), raw.lastIndexOf('：'));
+
+        String rawName;
+        Double parsedWeight = null;
+
+        if (colonIdx != -1) {
+            rawName = raw.substring(0, colonIdx).trim();
+            String weightStr = raw.substring(colonIdx + 1).trim();
+            if (!weightStr.isEmpty()) {
+                try {
+                    parsedWeight = Double.parseDouble(weightStr);
+                } catch (NumberFormatException ignored) {
+                    // 若冒號後不是合法數字，退回預設權重
+                }
+            }
+        } else {
+            rawName = raw;
+        }
+
+        // 去除前後成對雙引號，例如 "\"流浪 動物\"" -> "流浪 動物"
+        if (rawName.length() >= 2 && rawName.startsWith("\"") && rawName.endsWith("\"")) {
+            rawName = rawName.substring(1, rawName.length() - 1).trim();
+        }
+
+        double weight = (parsedWeight != null)
+                ? parsedWeight
+                : DEFAULT_WEIGHTS.getOrDefault(rawName, 1.0);
+
+        return new Keyword(rawName, weight);
     }
 
-    /** 計算 name 在文字中出現幾次，存入 count。 */
+    /** 計算 name 在文字中出現幾次，存入 count（不重疊、英文不分大小寫）。 */
     public void countIn(String text) {
-        // TODO(A)：實作計數
-        count = 0;
+        if (text == null || name == null || name.isEmpty()) {
+            count = 0;
+            return;
+        }
+
+        String lowerText = text.toLowerCase();
+        String lowerName = name.toLowerCase();
+
+        int total = 0;
+        int fromIndex = 0;
+        while ((fromIndex = lowerText.indexOf(lowerName, fromIndex)) != -1) {
+            total++;
+            fromIndex += lowerName.length();
+        }
+        this.count = total;
     }
 
     /** 只給 mock 模式和測試用：直接指定次數。請不要刪。 */

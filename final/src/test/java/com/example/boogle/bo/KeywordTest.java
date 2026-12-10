@@ -2,11 +2,10 @@ package com.example.boogle.bo;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 /** A 的驗收測試：Keyword。完成 parse() 與 countIn() 後，刪掉 @Disabled 那一行。 */
-@Disabled("A：完成 Keyword 後刪掉這行")
+
 class KeywordTest {
 
     @Test
@@ -57,5 +56,11 @@ class KeywordTest {
         k.countIn("狗狗狗");
         k.countIn("狗");
         assertEquals(1, k.getCount());
+    }
+    @Test
+    void countInConsecutiveKeywords() {
+        Keyword k = new Keyword("送養", 2.0);
+        k.countIn("送養送養狗");
+        assertEquals(2, k.getCount());
     }
 }
