@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<!-- 負責：D（前端）。共用片段：head（含樣式）、搜尋列、載入中遮罩 -->
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title}">Boogle</title>
+    <style>
+        :root { --blue:#4285f4; --green:#006621; --gray:#666; --line:#eee; }
+        body { font-family: sans-serif; margin: 0; color: #222; }
+        a { color: #1a0dab; }
+        .wrap { max-width: 960px; margin: 0 auto; padding: 20px 16px 60px; }
+        .topbar { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+        .logo { font-size: 32px; font-weight: bold; color: var(--blue); text-decoration: none; }
+        input[type=text] { width: 420px; max-width: 100%; padding: 9px 18px; font-size: 16px;
+                           border: 1px solid #ccc; border-radius: 22px; box-sizing: border-box; }
+        select, button { padding: 9px 16px; font-size: 15px; border-radius: 22px; }
+        button { border: none; background: var(--blue); color: white; cursor: pointer; }
+        button.plain { background: #f1f3f4; color: #333; }
+        .meta { color: var(--gray); font-size: 14px; margin: 14px 0; }
+        .chip { display:inline-block; background:#e8f0fe; color:#174ea6; border-radius:12px;
+                padding:2px 10px; margin:2px 4px 2px 0; font-size:13px; }
+        .chip.neg { background:#fce8e6; color:#a50e0e; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border-bottom: 1px solid var(--line); padding: 10px 8px; text-align: left; vertical-align: top; }
+        .rank { font-size: 20px; font-weight: bold; width: 48px; }
+        .rank.top { color: var(--blue); }
+        .score { font-weight: bold; white-space: nowrap; }
+        .url { color: var(--green); font-size: 13px; word-break: break-all; }
+        details { font-size: 13px; color: #444; margin-top: 6px; }
+        details summary { cursor: pointer; color: var(--gray); }
+        details .page { margin: 4px 0 4px 8px; }
+        .related a { display: inline-block; margin: 4px 10px 4px 0; }
+        .message { margin: 40px 0; padding: 20px; border-radius: 12px; font-size: 17px; }
+        .message.error { background: #fce8e6; color: #a50e0e; }
+        .message.empty { background: #f1f3f4; color: #555; }
+        .toolbar { display:flex; gap:10px; align-items:center; margin: 6px 0 10px; }
+        /* 載入中遮罩 */
+        #loading { display:none; position:fixed; inset:0; background:rgba(255,255,255,.88);
+                   z-index:99; align-items:center; justify-content:center; flex-direction:column; }
+        #loading.show { display:flex; }
+        .spinner { width:44px; height:44px; border:5px solid #dce6fb; border-top-color:var(--blue);
+                   border-radius:50%; animation:spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        #loading p { color:#555; margin-top:16px; }
+    </style>
+</head>
+<body>
+
+<!-- 搜尋列：結果頁、對照頁共用 -->
+<form th:fragment="searchForm(q, mode)" th:action="@{/search}" method="get" data-loading="true" class="topbar">
+    <a class="logo" th:href="@{/}">Boogle</a>
+    <input type="text" name="q" th:value="${q}" placeholder="例如：送養:3 &quot;流浪 動物&quot; 販售:-1">
+    <select name="mode">
+        <option value="S" th:selected="${mode == null or mode == 'S'}">指定網站</option>
+        <option value="T" th:selected="${mode == 'T'}">Tavily 搜尋</option>
+    </select>
+    <button type="submit">搜尋</button>
+</form>
+
+<!-- 載入中遮罩：送出表單或點相關搜尋時顯示，讓使用者知道沒有當機 -->
+<div th:fragment="loading">
+    <div id="loading">
+        <div class="spinner"></div>
+        <p>搜尋中，正在抓取網頁並計分……<br>Tavily 搜尋可能需要數十秒，請稍候。</p>
+    </div>
+    <script>
+        (function () {
+            var overlay = document.getElementById('loading');
+            function show() { overlay.classList.add('show'); }
+            document.querySelectorAll('form[data-loading]').forEach(function (f) {
+                f.addEventListener('submit', function () {
+                    var b = f.querySelector('button[type=submit]');
+                    if (b) { b.disabled = true; }
+                    show();
+                });
+            });
+            document.querySelectorAll('a[data-loading]').forEach(function (a) {
+                a.addEventListener('click', show);
+            });
+            // 按瀏覽器「上一頁」回來時，遮罩和按鈕要還原
+            window.addEventListener('pageshow', function (e) {
+                if (e.persisted) {
+                    overlay.classList.remove('show');
+                    document.querySelectorAll('button[type=submit]').forEach(function (b) { b.disabled = false; });
+                }
+            });
+        })();
+    </script>
+</div>
+
+</body>
+</html>
