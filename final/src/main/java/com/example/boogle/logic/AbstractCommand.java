@@ -3,7 +3,9 @@ package com.example.boogle.logic;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
@@ -62,10 +64,17 @@ public abstract class AbstractCommand {
     // 建樹失敗或逾時的網站，例如「高雄市動物收容：逾時」
     private final List<String> failures = Collections.synchronizedList(new ArrayList<>());
 
+    /**
+     * 計分時一定會加上的領養關鍵字（順序固定，畫面上的關鍵字標籤照這個順序排）。
+     * 權重取自 Keyword.DEFAULT_WEIGHTS。
+     */
+    static final List<String> ADOPTION_KEYWORDS = List.of("狗", "犬", "送養", "動物之家", "收容", "流浪動物");
+
     /** 依序執行五個步驟，子類別不能改順序。 */
     public final Report execute(Keyword... keywords) {
         long start = System.currentTimeMillis();
-        List<Keyword> kws = Arrays.asList(keywords);
+        // 使用者打的字用來找網站（步驟 1）；計分則再補上領養關鍵字（步驟 2）
+        List<Keyword> kws = withAdoptionKeywords(keywords);
         failures.clear();
 
         // 1. 取得要排名的網站（由子類別實作）
@@ -83,6 +92,24 @@ public abstract class AbstractCommand {
 
         // 5. 打包成 Report 回傳
         return new Report(ranking, related, sourceName(), kws, System.currentTimeMillis() - start, seeds);
+    }
+
+    /**
+     * 計分用的關鍵字 = 使用者打的字 + 還沒出現的領養關鍵字。
+     * 中文沒有空格斷詞，「台北領養狗」只會變成一個關鍵字；如果只用使用者打的字計分，
+     * 大部分網站都會 0 分，排名就等於搜尋引擎原本的順序。
+     * 使用者自己寫了同名的詞（例如 送養:3）時，以使用者的權重為準。
+     */
+    static List<Keyword> withAdoptionKeywords(Keyword... keywords) {
+        List<Keyword> result = new ArrayList<>(Arrays.asList(keywords));
+        Set<String> names = new HashSet<>();
+        for (Keyword k : keywords) names.add(k.getName());
+        for (String name : ADOPTION_KEYWORDS) {
+            if (names.add(name)) {
+                result.add(new Keyword(name, Keyword.DEFAULT_WEIGHTS.getOrDefault(name, 1.0)));
+            }
+        }
+        return result;
     }
 
     /** 步驟 2：每個網站一個工作，交給執行緒池；結果依 seeds 原本的順序放入 BoManager。 */

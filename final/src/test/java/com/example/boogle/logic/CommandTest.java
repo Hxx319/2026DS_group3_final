@@ -143,6 +143,27 @@ class CommandTest {
         assertEquals(List.of("相關 1", "相關 2"), r.getRelatedTerms());
     }
 
+    // ---------- 計分補上領養關鍵字 ----------
+
+    @Test
+    void scoringAddsAdoptionKeywordsButQueryStaysAsTyped() {
+        FakeTavily tavily = new FakeTavily();
+        Report r = new TestTavilyCommand(tavily).execute(new Keyword("台北領養狗", 1));
+        assertEquals("台北領養狗", tavily.lastQuery);                  // Tavily 只收到使用者打的字
+        List<String> names = new ArrayList<>();
+        for (Keyword k : r.getKeywords()) names.add(k.getName());
+        assertEquals(List.of("台北領養狗", "狗", "犬", "送養", "動物之家", "收容", "流浪動物"), names);
+        assertTrue(r.getRanking().get(0).getScore() > 0);              // FakeHtml 的「狗 狗 送養」有算到分
+    }
+
+    @Test
+    void userWeightWinsOverDefaultWeight() {
+        List<Keyword> kws = AbstractCommand.withAdoptionKeywords(new Keyword("送養", 3));
+        assertEquals(6, kws.size());
+        assertEquals("送養", kws.get(0).getName());
+        assertEquals(3.0, kws.get(0).getWeight());
+    }
+
     @Test
     void phraseAndNegativeKeywordsInQuery() {
         assertEquals("流浪 動物 送養",

@@ -100,9 +100,14 @@ public class SearchController {
             return cached;
         }
         Report report = facade.execute(mode, keywords);
-        session.setAttribute("lastReport", report);
-        session.setAttribute("lastQ", q);
-        session.setAttribute("lastMode", mode);
+        // 只記住有結果的搜尋；失敗或查無結果時不記，使用者再按一次搜尋就會重試
+        if (report.getRanking() != null && !report.getRanking().isEmpty()) {
+            session.setAttribute("lastReport", report);
+            session.setAttribute("lastQ", q);
+            session.setAttribute("lastMode", mode);
+        } else {
+            session.removeAttribute("lastReport");
+        }
         return report;
     }
 
