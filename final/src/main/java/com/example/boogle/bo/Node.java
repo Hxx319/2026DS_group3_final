@@ -59,10 +59,13 @@ public class Node {
         return s;
     }
 
-    /** sum = ownScore() + 0.5 × 各子頁 sum，回傳給 Tree。 */
+   /** sum = ownScore() + 0.5 × 各子頁 sum，回傳給 Tree。 */
     public double calculateSum() {
-        // TODO(A)：加上子頁分數 × CHILD_DISCOUNT
-        sum = ownScore();
+        double total = ownScore();
+        for (Node child : children) {
+            total += CHILD_DISCOUNT * child.getSum();
+        }
+        sum = total;
         return sum;
     }
 

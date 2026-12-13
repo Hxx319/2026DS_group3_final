@@ -1,8 +1,10 @@
 package com.example.boogle.bo;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Queue;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -12,12 +14,6 @@ import com.example.boogle.service.HTMLHandler;
  * Tree：建立整棵樹，Root 為網站首頁。
  *
  * 負責：A（計分核心）    對應報告：3.3 Business Object › Tree
- *
- * TODO(A)
- *  [ ] append()：網址已在 visited 中就不加入，回傳 false
- *  [ ] buildTree()：用佇列做 BFS，深度 ≤ maxDepth、頁數 ≤ maxPages，最後呼叫 setCount()
- *  [ ] preOrderTraverse() / postOrderTraverse()：走訪整棵樹
- *  [ ] bestPage()：回傳 ownScore 最高的頁面
  */
 public class Tree {
     // 網站名稱（搜尋結果沒有名稱時，用首頁標題）
@@ -54,28 +50,65 @@ public class Tree {
 
     /** 新增子節點；網址已在 visited 中就不加入，回傳 false。 */
     public boolean append(Node parent, Node child) {
-        // TODO(A)：先檢查 visited
+        if (child == null || child.getUrl() == null || !visited.add(child.getUrl())) {
+            return false;
+        }
         parent.addChild(child);
         return true;
     }
 
     /** 以佇列做 BFS 展開子頁，最後呼叫 setCount()。 */
     public void buildTree(HTMLHandler h) {
-        // TODO(A)：目前只抓首頁；改成 BFS，用 append() 把 subLinks 加為子節點
         root.buildKeywords(h);
+
+        Queue<Node> queue = new ArrayDeque<>();
+        queue.offer(root);
+
+        while (!queue.isEmpty() && visited.size() < maxPages) {
+            Node current = queue.poll();
+            if (current.getLevel() >= maxDepth) {
+                continue;
+            }
+
+            for (String subUrl : current.getSubLinks()) {
+                if (visited.size() >= maxPages) {
+                    break;
+                }
+                Node child = new Node(subUrl, current, keywords);
+                if (append(current, child)) {
+                    child.buildKeywords(h);
+                    queue.offer(child);
+                }
+            }
+        }
+
         setCount();
     }
 
     /** 前序走訪。 */
     public void preOrderTraverse(Consumer<Node> visit) {
-        // TODO(A)：遞迴走訪子節點
-        visit.accept(root);
+        preOrder(root, visit);
+    }
+
+    private void preOrder(Node node, Consumer<Node> visit) {
+        if (node == null) return;
+        visit.accept(node);
+        for (Node child : node.getChildren()) {
+            preOrder(child, visit);
+        }
     }
 
     /** 後序走訪。 */
     public void postOrderTraverse(Consumer<Node> visit) {
-        // TODO(A)：先走訪子節點，再走訪自己
-        visit.accept(root);
+        postOrder(root, visit);
+    }
+
+    private void postOrder(Node node, Consumer<Node> visit) {
+        if (node == null) return;
+        for (Node child : node.getChildren()) {
+            postOrder(child, visit);
+        }
+        visit.accept(node);
     }
 
     /** 以後序走訪，由葉節點往上呼叫 calculateSum()。 */
@@ -90,8 +123,13 @@ public class Tree {
 
     /** ownScore 最高、最相關的一頁。 */
     public Node bestPage() {
-        // TODO(A)：從 toList() 找 ownScore 最高的頁面
-        return root;
+        Node best = root;
+        for (Node page : toList()) {
+            if (page.ownScore() > best.ownScore()) {
+                best = page;
+            }
+        }
+        return best;
     }
 
     /** 前序走訪轉成 List，供前端顯示各頁明細。 */
