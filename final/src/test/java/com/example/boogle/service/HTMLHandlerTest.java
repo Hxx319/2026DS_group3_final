@@ -5,12 +5,18 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.net.InetSocketAddress;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 
-import org.junit.jupiter.api.Disabled;
+import com.sun.net.httpserver.HttpServer;
+
 import org.junit.jupiter.api.Test;
 
-/** B 的驗收測試：HTMLHandler 的解析功能（除了最後一個以外都不需要網路）。 */
-@Disabled("B：完成 HTMLHandler 後刪掉這行")
+/** B 的驗收測試：解析、下載與相關搜尋；僅使用本機 HTTP 服務與替身，不連外站。 */
 class HTMLHandlerTest {
 
     private final HTMLHandler h = new HTMLHandler();
@@ -32,6 +38,9 @@ class HTMLHandlerTest {
     void getPageNameUsesTitleOrHost() {
         assertEquals("認養專區", h.getPageName("<title> 認養專區 </title>", "https://www.example.com/a"));
         assertEquals("www.example.com", h.getPageName("", "https://www.example.com/a"));
+        assertEquals("網頁標題", h.getPageName(
+                "<title>網頁標題</title><body><svg><title>圖示說明</title></svg></body>",
+                "https://example.com"));
     }
 
     @Test
@@ -55,11 +64,107 @@ class HTMLHandlerTest {
     void getSubLinkRemovesDuplicatesAndFragments() {
         String html = "<a href=\"a.html\">A</a><a href=\"a.html#x\">A</a><a href=\"a.html\">A</a>";
         assertEquals(1, h.getSubLink(html, "https://www.example.com/").size());
+        assertEquals(List.of("https://example.com/dir/list?page=2"), h.getSubLink(
+                "<a href='?page=2#top'>下一頁</a>", "https://example.com/dir/list?page=1"));
     }
 
     @Test
     void getHTMLReturnsEmptyStringWhenSiteIsDown() {
         // 連到不存在的服務：不能丟例外，要回傳空字串
         assertEquals("", h.getHTML("http://localhost:1/"));
+    }
+
+    @Test
+    void decodesEntitiesAndSeparatesBlocksWithoutBreakingInlineWords() {
+        assertEquals("送養狗 & 貓 下一頁", h.getBody(
+                "<p>送<b>養</b>狗 &amp; 貓</p><p>下一頁</p>"));
+        assertEquals("狗 & 貓", h.getPageName("<title>狗 &amp; 貓</title>", "https://example.com"));
+        assertEquals("", h.getBody(null));
+        assertEquals(List.of(), h.getSubLink(null, "invalid"));
+    }
+
+    @Test
+    void filtersAttachmentsAndInvalidLinksAndDecodesQueryEntities() {
+        String html = "<script>var a='<a href=/fake>fake</a>';</script>"
+                + "<a href='//example.com/adopt?a=1&amp;b=2#dog'>領養</a>"
+                + "<a href='/photo.JPG?size=1'>圖</a><a href='/guide.PDF#page=1'>PDF</a>"
+                + "<a href='data:text/html,hi'>data</a><a href='http://['>壞連結</a>"
+                + "<a href='https://example.com.evil.org/'>外站</a>"
+                + "<a href='/dir/../adopt?a=1&amp;b=2'>重複</a>";
+        assertEquals(List.of("https://example.com/adopt?a=1&b=2"),
+                h.getSubLink(html, "https://example.com/index"));
+    }
+
+    @Test
+    void downloadsCharsetsRedirectsErrorsAndSharesConcurrentCache() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        AtomicInteger requests = new AtomicInteger();
+        server.createContext("/cached", exchange -> {
+            requests.incrementAndGet();
+            byte[] bytes = "<title>認養狗</title>".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (var body = exchange.getResponseBody()) { body.write(bytes); }
+        });
+        server.createContext("/big5", exchange -> {
+            String html = "<meta charset=Big5><p>認養狗</p>";
+            byte[] bytes = html.getBytes(Charset.forName("Big5"));
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (var body = exchange.getResponseBody()) { body.write(bytes); }
+        });
+        server.createContext("/header", exchange -> {
+            byte[] bytes = "<meta charset=UTF-8><p>認養狗</p>".getBytes(Charset.forName("Big5"));
+            exchange.getResponseHeaders().set("Content-Type", "text/html; charset=Big5");
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (var body = exchange.getResponseBody()) { body.write(bytes); }
+        });
+        server.createContext("/redirect", exchange -> {
+            exchange.getResponseHeaders().set("Location", "/big5");
+            exchange.sendResponseHeaders(302, -1);
+            exchange.close();
+        });
+        server.createContext("/error", exchange -> {
+            exchange.sendResponseHeaders(503, -1);
+            exchange.close();
+        });
+        server.start();
+        String base = "http://127.0.0.1:" + server.getAddress().getPort();
+        try (var workers = Executors.newFixedThreadPool(6)) {
+            var jobs = IntStream.range(0, 12)
+                    .mapToObj(i -> workers.submit(() -> h.getHTML(base + "/cached#fragment"))).toList();
+            for (var job : jobs) assertEquals("<title>認養狗</title>", job.get());
+            assertEquals(1, requests.get());
+            for (String path : List.of("/big5", "/header", "/redirect")) {
+                assertTrue(h.getHTML(base + path).contains("認養狗"), path);
+            }
+            assertEquals("", h.getHTML(base + "/error"));
+            assertEquals("", h.getHTML("not a url"));
+            assertEquals("", h.getHTML("file:///etc/hosts"));
+            assertEquals("", h.getHTML(null));
+            assertEquals("<title>認養狗</title>", new HTMLHandler().getHTML(base + "/cached"));
+            assertEquals(2, requests.get(), "不同搜尋不共用快取");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void relatedKeywordsEncodeQueriesRemoveDuplicatesAndLimitResults() {
+        HTMLHandler fake = new HTMLHandler() {
+            @Override
+            public String getHTML(String url) {
+                assertTrue(url.contains("q=%E8%AA%8D%E9%A4%8A+%26+%E7%8B%97"));
+                return "[\"認養 & 狗\",[\"認養\\u72d7\",\"認養狗\",\"\",null,123,"
+                        + "\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\",\"10\",\"11\"]]";
+            }
+        };
+        assertEquals(List.of("認養狗", "2", "3", "4", "5", "6", "7", "8", "9", "10"),
+                fake.deriveRelativeKeywords(" 認養 & 狗 "));
+        assertEquals(List.of(), fake.deriveRelativeKeywords(" "));
+        for (String response : List.of("", "<html>error</html>", "{}", "[null,{}]", "null")) {
+            HTMLHandler broken = new HTMLHandler() {
+                @Override public String getHTML(String url) { return response; }
+            };
+            assertEquals(List.of(), broken.deriveRelativeKeywords("狗"));
+        }
     }
 }
