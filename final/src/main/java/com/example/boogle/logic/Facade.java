@@ -25,12 +25,16 @@ public class Facade {
 
     /** 依 signal 分派 Command，並把排名結果回傳前端。 */
     public Report execute(String signal, Keyword... keywords) {
+        if (signal == null || signal.isBlank()) {
+            throw new IllegalArgumentException("沒有指定搜尋模式（signal）");
+        }
         // 將 signal 轉成 char，丟入 switch 判斷要執行哪個 Command
+        // 每次搜尋都 new 一個 Command：Command 內有本次搜尋的狀態，多人同時搜尋才不會互相干擾
         AbstractCommand command;
         switch (Character.toUpperCase(signal.charAt(0))) {
             case 'S': command = new SearchKeywordCommand();      break;  // 指定網站
             case 'T': command = new TavilySearchCommand(tavily); break;  // Tavily 搜尋
-            default:  throw new IllegalArgumentException("未知的 signal：" + signal);
+            default:  throw new IllegalArgumentException("未知的搜尋模式：" + signal);
         }
         return command.execute(keywords);
     }

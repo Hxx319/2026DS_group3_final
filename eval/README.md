@@ -4,16 +4,32 @@
 
 ## 用到的檔案
 
-- `queries.csv`：10 個固定的測試查詢。評估開始後就不要再改，前後才能比較。
-- `judgments.csv`：每一筆結果的評分紀錄。
+| 檔案 | 誰產生 | 內容 |
+|---|---|---|
+| `queries.csv` | 事先定好 | 10 個固定的測試查詢。評估開始後就不要再改，前後才能比較 |
+| `results.csv` | EvalRunner | 每個查詢兩組前 5 名：`tavily`（原本順序）與 `boogle`（重新排序） |
+| `to-rate.csv` | EvalRunner | 給組員評分的表：同一查詢的網址合併去重、打亂順序、不寫來源 |
+| `judgments.csv` | 組員 | 每一筆評分紀錄 |
+| `precision.md` | Precision.java | 計算結果，可以直接貼進報告 |
 
 ## 步驟
 
-1. **收集結果**：C 用 Tavily 搜尋模式（signal `T`）跑完 10 個查詢。每個查詢記下兩組前 5 名：Tavily 原本的順序（`Report.getOriginalOrder()`），以及 Boogle 重新排序後的結果（`Report.getRanking()`）。
-2. **做成評分表**：同一個查詢的結果合併、去掉重複的網址、打亂順序，**表上不寫是哪個系統給的**。這樣評分時不會偏心自己的系統。
-3. **評分**：每個網址由兩位組員分別打開判斷，各自填 1 或 0。
-4. **對答案**：兩人給的分數不同時，一起看那個網頁討論出結果。
-5. **計算**：C 把分數對回原本的來源，算出兩邊的 Precision@5。
+1. **收集結果（C）**：在 `final/` 底下設好 `TAVILY_API_KEY`，執行
+   ```bash
+   ./mvnw spring-boot:run -Dspring-boot.run.profiles=eval
+   ```
+   程式會用 Tavily 模式跑完 10 個查詢（約 5～10 分鐘），寫出 `results.csv` 和 `to-rate.csv`，然後自己結束。
+   這個模式不開網頁伺服器，網站同時開著也沒關係。跑完把兩個檔案 commit 上去。
+2. **評分（全組）**：每個網址由兩位組員各自評。打開 `to-rate.csv`，在自己負責的列填上 `rater`（自己的代號 A～D）和 `relevant`（1 或 0），
+   填好的列貼到 `judgments.csv` 最後面。`source`、`rank` 留空即可，表上刻意不寫是哪個系統給的，評分時才不會偏心。
+3. **對答案**：先跑一次步驟 4，`precision.md` 會列出「待討論」的網址。一起打開網頁討論後，
+   在 `judgments.csv` 加一列 `rater` 填 `final`，`relevant` 填討論結果。
+4. **計算（C）**：在 repo 最上層執行
+   ```bash
+   java eval/Precision.java
+   ```
+   程式會自動把分數對回 `results.csv` 的來源和名次，印出兩邊的 Precision@5，並寫成 `precision.md`。
+   還有「待討論」或「未評分」的網址時，最後會提醒分數還不是最終結果。
 
 ## 怎麼判斷「相關」
 
@@ -28,7 +44,7 @@
 Precision@5 = 前 5 筆中算 1 的筆數 ÷ 5
 ```
 
-報告要放兩樣東西：每個查詢各自的分數，以及兩個系統在 10 個查詢上的平均。
+報告要放兩樣東西：每個查詢各自的分數，以及兩個系統在 10 個查詢上的平均。`precision.md` 兩樣都有，另外附上評分者一致率，可以說明評分的可信度。
 
 ## judgments.csv 的格式
 
@@ -41,8 +57,10 @@ query,source,rank,url,rater,relevant
 | 欄位 | 填什麼 |
 |---|---|
 | `query` | 查詢字串，和 `queries.csv` 一致 |
-| `source` | `tavily` 或 `boogle`（評分時先不填，計算時由 C 補上） |
-| `rank` | 這筆在該來源中的名次，1～5 |
+| `source` | 留空（計算時程式會從 `results.csv` 對回來） |
+| `rank` | 留空 |
 | `url` | 網址 |
-| `rater` | 評分者代號 A、B、C、D |
+| `rater` | 評分者代號 A、B、C、D；討論後的最終結果填 `final` |
 | `relevant` | 1 或 0 |
+
+`to-rate.csv` 多一欄 `title`（網頁標題），方便評分時辨認；貼進 `judgments.csv` 時保留也沒關係，計算時會忽略。

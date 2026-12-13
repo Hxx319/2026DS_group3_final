@@ -1,8 +1,17 @@
 package com.example.boogle.logic;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import com.example.boogle.bo.BoManager;
 import com.example.boogle.bo.Keyword;
@@ -13,34 +22,58 @@ import com.example.boogle.service.HTMLHandler;
  * AbstractCommand：Command Pattern 的抽象命令。
  * execute() 採用 Template Method，把一次搜尋固定為五個步驟，子類別只決定「要排名哪些網站」。
  *
+ * 步驟 2 用執行緒池（ExecutorService）讓多個網站同時建樹：
+ *  - 每個網站是一個 Callable，交給共用的 POOL 執行；
+ *  - invokeAll() 設總時限 BUILD_TIMEOUT_SEC，時間到還沒建完的網站會被取消；
+ *  - 某個網站丟出例外或逾時，只印出錯誤、不放進排名，其他網站照常處理。
+ *
  * 負責：C（搜尋流程）    對應報告：3.4 Task › AbstractCommand & SearchKeywordCommand
  *
  * TODO(C)
- *  [ ] 步驟 2 改成多個網站平行建樹（ExecutorService），一個網站慢或失敗不拖住其他網站
- *  [ ] 單一網站建樹出錯時，印出錯誤但繼續處理其他網站
+ *  [x] 步驟 2 改成多個網站平行建樹（ExecutorService），一個網站慢或失敗不拖住其他網站
+ *  [x] 單一網站建樹出錯時，印出錯誤但繼續處理其他網站
  */
 public abstract class AbstractCommand {
 
+    /** 同時建樹的網站數上限（執行緒池大小）。 */
+    public static final int POOL_SIZE = 8;
+    /** 一次搜尋建樹的總時限（秒）。HTMLHandler 每頁 10 秒逾時，一個網站最多 6 頁。 */
+    public static final int BUILD_TIMEOUT_SEC = 45;
+
+    /**
+     * 全程式共用一個執行緒池，不必每次搜尋都重新建立執行緒。
+     * 執行緒設成 daemon，關閉程式時不會被卡住。
+     */
+    private static final ExecutorService POOL = Executors.newFixedThreadPool(POOL_SIZE, new java.util.concurrent.ThreadFactory() {
+        private final AtomicInteger n = new AtomicInteger(1);
+
+        @Override
+        public Thread newThread(Runnable r) {
+            Thread t = new Thread(r, "tree-builder-" + n.getAndIncrement());
+            t.setDaemon(true);
+            return t;
+        }
+    });
+
     // 存放本次搜尋建好的 Tree
     protected final BoManager boManager = new BoManager();
-    // 下載與解析網頁
-    protected final HTMLHandler html = new HTMLHandler();
+    // 下載與解析網頁（多個執行緒共用，B 的快取要能多執行緒存取）
+    protected final HTMLHandler html = createHtmlHandler();
+    // 建樹失敗或逾時的網站，例如「高雄市動物收容：逾時」
+    private final List<String> failures = Collections.synchronizedList(new ArrayList<>());
 
     /** 依序執行五個步驟，子類別不能改順序。 */
     public final Report execute(Keyword... keywords) {
         long start = System.currentTimeMillis();
         List<Keyword> kws = Arrays.asList(keywords);
+        failures.clear();
 
         // 1. 取得要排名的網站（由子類別實作）
         List<Seed> seeds = collectSeeds(keywords);
 
-        // 2. 每個網站建一棵 Tree，呼叫 buildTree() 後放入 BoManager
+        // 2. 每個網站建一棵 Tree（平行），呼叫 buildTree() 後放入 BoManager
         boManager.clear();
-        for (Seed seed : seeds) {
-            Tree tree = new Tree(seed.getName(), seed.getUrl(), kws);
-            tree.buildTree(html);
-            boManager.add(tree);
-        }
+        buildTreesInParallel(seeds, kws);
 
         // 3. BoManager.getBo()：依總分排名
         List<Tree> ranking = boManager.getBo();
@@ -50,6 +83,61 @@ public abstract class AbstractCommand {
 
         // 5. 打包成 Report 回傳
         return new Report(ranking, related, sourceName(), kws, System.currentTimeMillis() - start, seeds);
+    }
+
+    /** 步驟 2：每個網站一個工作，交給執行緒池；結果依 seeds 原本的順序放入 BoManager。 */
+    private void buildTreesInParallel(List<Seed> seeds, List<Keyword> kws) {
+        if (seeds.isEmpty()) return;
+
+        List<Callable<Tree>> tasks = new ArrayList<>();
+        for (Seed seed : seeds) {
+            tasks.add(() -> {
+                Tree tree = new Tree(seed.getName(), seed.getUrl(), kws);
+                tree.buildTree(html);
+                return tree;
+            });
+        }
+
+        List<Future<Tree>> futures;
+        try {
+            // 全部完成或時間到才回傳；時間到時，沒做完的工作會被 cancel
+            futures = POOL.invokeAll(tasks, BUILD_TIMEOUT_SEC, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            recordFailure("全部網站", "搜尋被中斷");
+            return;
+        }
+
+        for (int i = 0; i < futures.size(); i++) {
+            Seed seed = seeds.get(i);
+            try {
+                boManager.add(futures.get(i).get());
+            } catch (CancellationException e) {
+                recordFailure(seed.getName(), "超過 " + BUILD_TIMEOUT_SEC + " 秒未完成");
+            } catch (ExecutionException e) {
+                Throwable cause = e.getCause() != null ? e.getCause() : e;
+                recordFailure(seed.getName(), cause.getClass().getSimpleName() + "：" + cause.getMessage());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                recordFailure(seed.getName(), "搜尋被中斷");
+            }
+        }
+    }
+
+    private void recordFailure(String site, String reason) {
+        String msg = site + "：" + reason;
+        failures.add(msg);
+        System.err.println("[建樹失敗] " + msg);
+    }
+
+    /** 本次搜尋中建樹失敗或逾時的網站（給除錯與畫面提示用）。 */
+    public List<String> getFailures() {
+        return new ArrayList<>(failures);
+    }
+
+    /** 建立 HTMLHandler；測試可以覆寫，換成不連網的假物件。 */
+    protected HTMLHandler createHtmlHandler() {
+        return new HTMLHandler();
     }
 
     /** 由子類別決定要排名的網站。 */
