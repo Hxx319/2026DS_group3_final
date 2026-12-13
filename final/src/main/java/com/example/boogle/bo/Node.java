@@ -11,9 +11,9 @@ import com.example.boogle.service.HTMLHandler;
  * 負責：A（計分核心）    對應報告：3.3 Business Object › Node
  *
  * TODO(A)
- *  [ ] calculateSum()：sum = ownScore() + 0.5 × 各子頁 sum
+ *  [x] calculateSum()：sum = ownScore() + 0.5 × 各子頁 sum（子頁合計最多加到 ownScore）
  *  [ ] （加分）子頁連結排序：連結文字含關鍵字的子頁排前面，選單連結排後面
- *  [ ] （可考慮）每個子頁的貢獻不超過本頁 ownScore，避免網站只靠子頁數量取勝
+ *  [x] （可考慮）子頁的貢獻不超過本頁 ownScore，避免網站只靠子頁數量取勝
  *
  * fixture() 只給 mock 模式和測試用，請不要刪。
  */
@@ -64,11 +64,15 @@ public class Node {
 
    /** sum = ownScore() + 0.5 × 各子頁 sum，回傳給 Tree。 */
     public double calculateSum() {
-        double total = ownScore();
+        double own = ownScore();
+        double fromChildren = 0;
         for (Node child : children) {
-            total += CHILD_DISCOUNT * child.getSum();
+            fromChildren += CHILD_DISCOUNT * child.getSum();
         }
-        sum = total;
+        // 子頁加的分最多等於本頁的分數：網站要靠「首頁本身就和領養有關」拿分，
+        // 不能靠選單連到一堆其他文章灌分。本頁 0 分或負分時，子頁加不了分（扣分照扣）。
+        fromChildren = Math.min(fromChildren, Math.max(own, 0));
+        sum = own + fromChildren;
         return sum;
     }
 

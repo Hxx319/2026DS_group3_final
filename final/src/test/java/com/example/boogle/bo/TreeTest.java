@@ -26,6 +26,24 @@ class TreeTest {
     }
 
     @Test
+    void childrenCanAddAtMostTheHomePageScore() {
+        FakeHTMLHandler h = new FakeHTMLHandler()
+                .page("http://s/", "首頁", "送養", "http://s/a", "http://s/b")   // 本頁 2 分
+                .page("http://s/a", "子頁", "送養 送養 送養")                     // 6 分
+                .page("http://s/b", "子頁", "送養 送養 送養");                    // 6 分
+        Tree t = new Tree("站", "http://s/", KWS);
+        t.buildTree(h);
+        assertEquals(2 + 2, t.getScore(), 1e-9);          // 子頁本來可加 6 分，只能加到 2 分
+
+        FakeHTMLHandler shop = new FakeHTMLHandler()
+                .page("http://p/", "寵物店", "價格", "http://p/a")
+                .page("http://p/a", "子頁", "送養 送養 送養");
+        Tree p = new Tree("店", "http://p/", List.of(new Keyword("送養", 2.0), new Keyword("價格", -2.0)));
+        p.buildTree(shop);
+        assertEquals(-2, p.getScore(), 1e-9);             // 首頁負分：子頁加不了分
+    }
+
+    @Test
     void buildTreeStopsAtSixPagesAndOneLevel() {
         FakeHTMLHandler h = new FakeHTMLHandler()
                 .page("http://s/", "首頁", "",

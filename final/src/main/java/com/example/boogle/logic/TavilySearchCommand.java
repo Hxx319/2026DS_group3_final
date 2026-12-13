@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.StringJoiner;
 
 import com.example.boogle.bo.Keyword;
+import com.example.boogle.bo.Species;
 import com.example.boogle.service.TavilySearchService;
 
 /**
@@ -38,7 +39,7 @@ public class TavilySearchCommand extends AbstractCommand {
 
     @Override
     protected List<Seed> collectSeeds(Keyword... keywords) {
-        query = buildQuery(keywords);
+        query = withAnimalContext(buildQuery(keywords));
         error = null;
         List<Seed> seeds = new ArrayList<>();
         if (query.isEmpty()) return seeds;
@@ -84,6 +85,15 @@ public class TavilySearchCommand extends AbstractCommand {
     /** Tavily 是否出錯（給前端或評估程式判斷用）。 */
     public boolean hasError() {
         return error != null;
+    }
+
+    /**
+     * 查詢沒提到狗或貓時，補上「狗 貓」再交給 Tavily。
+     * 只搜「領養」的話，Tavily 會回傳收養小孩、字典解釋這類網頁，重新排序也救不回來。
+     */
+    static String withAnimalContext(String query) {
+        if (query.isEmpty() || !Species.mentionedIn(query).isEmpty()) return query;
+        return query + " 狗 貓";
     }
 
     /** 只用正權重的詞組查詢；負權重的詞（例如 販售:-1）只用來扣分，不放進查詢。 */

@@ -71,6 +71,13 @@ public abstract class AbstractCommand {
     static final List<String> DOG_KEYWORDS = List.of("狗", "犬");
     /** 找貓時補的詞。 */
     static final List<String> CAT_KEYWORDS = List.of("貓");
+    /**
+     * 買賣寵物的詞，一律以負權重扣分：找領養的人不想看到寵物店和犬舍。
+     * 每個詞一頁最多算 10 次（Keyword.MAX_COUNTED），所以一頁最多扣 7 × 10 × 2 = 140 分。
+     */
+    static final List<String> COMMERCE_KEYWORDS = List.of("購買", "買賣", "出售", "販售", "價格", "寵物店", "犬舍");
+    /** 買賣寵物的詞的權重。 */
+    static final double COMMERCE_WEIGHT = -2.0;
 
     /** 依序執行五個步驟，子類別不能改順序。 */
     public final Report execute(Keyword... keywords) {
@@ -101,7 +108,8 @@ public abstract class AbstractCommand {
      * 中文沒有空格斷詞，「台北領養狗」只會變成一個關鍵字；如果只用使用者打的字計分，
      * 大部分網站都會 0 分，排名就等於搜尋引擎原本的順序。
      * 搜尋字提到貓就補貓的詞、提到狗就補狗的詞（見 adoptionKeywordsFor）。
-     * 使用者自己寫了同名的詞（例如 送養:3）時，以使用者的權重為準。
+     * 另外一律補上買賣寵物的扣分詞（COMMERCE_KEYWORDS），讓寵物店排到領養網站後面。
+     * 使用者自己寫了同名的詞（例如 送養:3、價格:0）時，以使用者的權重為準。
      */
     static List<Keyword> withAdoptionKeywords(Keyword... keywords) {
         List<Keyword> result = new ArrayList<>(Arrays.asList(keywords));
@@ -111,6 +119,9 @@ public abstract class AbstractCommand {
             if (names.add(name)) {
                 result.add(new Keyword(name, Keyword.DEFAULT_WEIGHTS.getOrDefault(name, 1.0)));
             }
+        }
+        for (String name : COMMERCE_KEYWORDS) {
+            if (names.add(name)) result.add(new Keyword(name, COMMERCE_WEIGHT));
         }
         return result;
     }

@@ -93,9 +93,16 @@ public class Keyword {
         return k;
     }
 
-    /** 單一關鍵字分數 = count × weight */
+    /**
+     * 同一個詞在一頁裡最多算幾次。
+     * 不設上限的話，一直重複同一個詞的頁面（例如字典把「領養」寫了上百次）會贏過
+     * 真正在講領養動物、但每個詞只出現幾次的頁面。
+     */
+    public static final int MAX_COUNTED = 10;
+
+    /** 單一關鍵字分數 = min(count, MAX_COUNTED) × weight；畫面上的次數仍顯示實際次數。 */
     public double getScore() {
-        return count * weight;
+        return Math.min(count, MAX_COUNTED) * weight;
     }
 
     /** 複製一份同名、同權重、次數歸零的 Keyword，讓每個 Node 各自計數。 */

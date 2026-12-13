@@ -152,14 +152,15 @@ class CommandTest {
         assertEquals("台北領養狗", tavily.lastQuery);                  // Tavily 只收到使用者打的字
         List<String> names = new ArrayList<>();
         for (Keyword k : r.getKeywords()) names.add(k.getName());
-        assertEquals(List.of("台北領養狗", "狗", "犬", "送養", "動物之家", "收容", "流浪動物"), names);
+        assertEquals(List.of("台北領養狗", "狗", "犬", "送養", "動物之家", "收容", "流浪動物",
+                "購買", "買賣", "出售", "販售", "價格", "寵物店", "犬舍"), names);
         assertTrue(r.getRanking().get(0).getScore() > 0);              // FakeHtml 的「狗 狗 送養」有算到分
     }
 
     @Test
     void userWeightWinsOverDefaultWeight() {
         List<Keyword> kws = AbstractCommand.withAdoptionKeywords(new Keyword("送養", 3));
-        assertEquals(7, kws.size());                                  // 沒提到狗或貓：狗、犬、貓都補
+        assertEquals(14, kws.size());                                 // 沒提到狗或貓：狗、犬、貓都補，再加 7 個扣分詞
         assertEquals("送養", kws.get(0).getName());
         assertEquals(3.0, kws.get(0).getWeight());
     }
@@ -168,7 +169,25 @@ class CommandTest {
     void catSearchAddsCatWordsInsteadOfDogWords() {
         List<String> names = new ArrayList<>();
         for (Keyword k : AbstractCommand.withAdoptionKeywords(new Keyword("領養貓", 1))) names.add(k.getName());
-        assertEquals(List.of("領養貓", "貓", "送養", "動物之家", "收容", "流浪動物"), names);
+        assertEquals(List.of("領養貓", "貓", "送養", "動物之家", "收容", "流浪動物",
+                "購買", "買賣", "出售", "販售", "價格", "寵物店", "犬舍"), names);
+    }
+
+    @Test
+    void petShopWordsAreNegativeUnlessUserSaysOtherwise() {
+        List<Keyword> kws = AbstractCommand.withAdoptionKeywords(new Keyword("狗", 1), new Keyword("價格", 0));
+        for (Keyword k : kws) {
+            if (k.getName().equals("價格")) assertEquals(0.0, k.getWeight());          // 使用者的權重為準
+            if (k.getName().equals("寵物店")) assertEquals(-2.0, k.getWeight());
+        }
+    }
+
+    @Test
+    void queryWithoutAnimalGetsDogAndCatAdded() {
+        FakeTavily tavily = new FakeTavily();
+        new TestTavilyCommand(tavily).execute(new Keyword("領養", 1));
+        assertEquals("領養 狗 貓", tavily.lastQuery);
+        assertEquals("領養 貓", TavilySearchCommand.withAnimalContext("領養 貓"));   // 已經有物種就不加
     }
 
     @Test

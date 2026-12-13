@@ -44,6 +44,14 @@ class KeywordTest {
     }
 
     @Test
+    void scoreCountsAtMostTenTimesPerPage() {
+        Keyword k = new Keyword("領養", 1.0);
+        k.countIn("領養".repeat(50));
+        assertEquals(50, k.getCount());                  // 次數照實記錄
+        assertEquals(Keyword.MAX_COUNTED * 1.0, k.getScore(), 1e-9);
+    }
+
+    @Test
     void countInIgnoresEnglishCase() {
         Keyword k = new Keyword("Dog", 1.0);
         k.countIn("dog DOG Dog");
