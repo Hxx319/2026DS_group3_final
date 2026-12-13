@@ -44,6 +44,22 @@ class TreeTest {
     }
 
     @Test
+    void pageMostlyAboutTheOtherSpeciesIsDiscounted() {
+        FakeHTMLHandler h = new FakeHTMLHandler()
+                .page("http://cat/", "貓咪送養", "貓 貓 貓 狗 送養 送養 送養 送養 送養");
+        List<Keyword> dogSearch = List.of(new Keyword("狗", 1.0), new Keyword("送養", 2.0));
+        Tree t = new Tree("貓站", "http://cat/", dogSearch);
+        t.buildTree(h);
+        assertTrue(t.getRoot().isOffTopic());
+        assertEquals((1 + 10) * Node.OFF_TOPIC_FACTOR, t.getScore(), 1e-9);   // 本來 11 分，打 2 折
+
+        Tree both = new Tree("貓站", "http://cat/", List.of(new Keyword("送養", 2.0), new Keyword("狗", 1.0),
+                new Keyword("貓", 1.0)));
+        both.buildTree(h);
+        assertFalse(both.getRoot().isOffTopic());                                // 狗貓都找：不打折
+    }
+
+    @Test
     void buildTreeStopsAtSixPagesAndOneLevel() {
         FakeHTMLHandler h = new FakeHTMLHandler()
                 .page("http://s/", "首頁", "",

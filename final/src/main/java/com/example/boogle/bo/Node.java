@@ -20,6 +20,8 @@ import com.example.boogle.service.HTMLHandler;
 public class Node {
     /** 子頁分數加回父節點時的折扣。 */
     public static final double CHILD_DISCOUNT = 0.5;
+    /** 頁面主要在講「另一種」動物時（例如搜狗卻是貓的送養頁），正分打 2 折。 */
+    public static final double OFF_TOPIC_FACTOR = 0.2;
 
     // 網頁名稱，取自網頁標題
     private String name;
@@ -35,6 +37,8 @@ public class Node {
     private List<String> subLinks = new ArrayList<>();
     // 本頁可能是動物照片的圖片網址（只顯示，不計分）
     private List<HTMLHandler.PageImage> images = new ArrayList<>();
+    // 本頁提到「別的物種」的次數比「要找的物種」多：例如搜狗時，這頁大多在講貓
+    private boolean offTopic;
     // 本頁加上子頁的加權總分
     private double sum;
 
@@ -51,6 +55,7 @@ public class Node {
         name = h.getPageName(html, url);
         String body = h.getBody(html);
         for (Keyword k : keywords) k.countIn(body);
+        offTopic = isAboutOtherSpecies(body);
         subLinks = h.getSubLink(html, url);
         images = h.getImages(html, url);
     }
@@ -59,7 +64,23 @@ public class Node {
     public double ownScore() {
         double s = 0;
         for (Keyword k : keywords) s += k.getScore();
-        return s;
+        // 只打折正分；負分（例如寵物店被扣的分）照扣
+        return (offTopic && s > 0) ? s * OFF_TOPIC_FACTOR : s;
+    }
+
+    /**
+     * 只找一種動物時（例如只找狗），比較本頁提到「要找的」和「別的」物種各幾次。
+     * 別的物種比較多，就當作這頁主要在講別的動物。狗貓都找時不判斷。
+     */
+    private boolean isAboutOtherSpecies(String body) {
+        java.util.Set<Species> wanted = Species.wantedBy(keywords);
+        if (wanted.size() == Species.values().length) return false;
+        int wantedCount = 0, otherCount = 0;
+        for (Species s : Species.values()) {
+            if (wanted.contains(s)) wantedCount += s.countIn(body);
+            else otherCount += s.countIn(body);
+        }
+        return otherCount > wantedCount;
     }
 
    /** sum = ownScore() + 0.5 × 各子頁 sum，回傳給 Tree。 */
@@ -108,4 +129,5 @@ public class Node {
     public List<String> getSubLinks()  { return subLinks; }
     public List<HTMLHandler.PageImage> getImages() { return images; }
     public double getSum()             { return sum; }
+    public boolean isOffTopic()        { return offTopic; }
 }

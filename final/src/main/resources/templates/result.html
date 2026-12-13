@@ -64,6 +64,7 @@
                                 <span th:text="${node.root} ? '[首頁]' : '└ 子頁'"></span>
                                 <span th:text="${node.name}"></span>：
                                 <b th:text="${#numbers.formatDecimal(node.ownScore(), 1, 1)}"></b> 分
+                                <span th:if="${node.offTopic}" style="color:#a50e0e;">（主要在講別種動物，打 2 折）</span>
                                 （<span th:each="k, ks : ${node.keywords}"
                                         th:text="${k.name} + '=' + ${k.count} + (${ks.last} ? '' : '、')"></span>）
                             </div>

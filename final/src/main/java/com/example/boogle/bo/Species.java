@@ -39,6 +39,18 @@ public enum Species {
         return found;
     }
 
+    /** 這段文字提到這個物種幾次（中文字與英文字分別計算後相加）。 */
+    public int countIn(String text) {
+        if (text == null || text.isEmpty()) return 0;
+        int n = 0;
+        for (String word : chinese) {
+            for (int i = text.indexOf(word); i >= 0; i = text.indexOf(word, i + word.length())) n++;
+        }
+        java.util.regex.Matcher m = english.matcher(text);
+        while (m.find()) n++;
+        return n;
+    }
+
     /** 使用者在找哪些物種：只看正權重的關鍵字；兩種都沒提到時，當作兩種都找。 */
     public static Set<Species> wantedBy(List<Keyword> keywords) {
         Set<Species> wanted = EnumSet.noneOf(Species.class);
