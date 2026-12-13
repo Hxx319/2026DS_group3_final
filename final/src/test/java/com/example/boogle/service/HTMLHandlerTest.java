@@ -35,6 +35,22 @@ class HTMLHandlerTest {
     }
 
     @Test
+    void getImagesKeepsPhotosAndSkipsIcons() {
+        String html = "<img src='/logo.png'><img src='images/dog1.jpg' alt='小黑'>"
+                + "<img src='placeholder.png' data-src='https://cdn.example.org/pets/2.webp'>"
+                + "<img src='a.svg'><img src='x.jpg' width='16' height='16'>"
+                + "<img src='data:image/png;base64,AAA'><img src='images/dog1.jpg'>"
+                + "<img src='/f/fb.png' alt='Facebook icon'>"
+                + "<script>var s = '<img src=\"no.jpg\">';</script>";
+        assertEquals(List.of(
+                new HTMLHandler.PageImage("https://www.example.com/adopt/images/dog1.jpg", "小黑"),
+                new HTMLHandler.PageImage("https://cdn.example.org/pets/2.webp", "")),
+                h.getImages(html, "https://www.example.com/adopt/list.aspx?p=1"));
+        assertTrue(h.getImages("", "https://www.example.com").isEmpty());
+        assertTrue(h.getImages("<img src='a.jpg'>", "not a url").isEmpty());
+    }
+
+    @Test
     void getPageNameUsesTitleOrHost() {
         assertEquals("認養專區", h.getPageName("<title> 認養專區 </title>", "https://www.example.com/a"));
         assertEquals("www.example.com", h.getPageName("", "https://www.example.com/a"));

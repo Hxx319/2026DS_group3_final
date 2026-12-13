@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import com.example.boogle.bo.BoManager;
 import com.example.boogle.bo.Keyword;
+import com.example.boogle.bo.Species;
 import com.example.boogle.bo.Tree;
 import com.example.boogle.service.HTMLHandler;
 
@@ -64,11 +65,12 @@ public abstract class AbstractCommand {
     // 建樹失敗或逾時的網站，例如「高雄市動物收容：逾時」
     private final List<String> failures = Collections.synchronizedList(new ArrayList<>());
 
-    /**
-     * 計分時一定會加上的領養關鍵字（順序固定，畫面上的關鍵字標籤照這個順序排）。
-     * 權重取自 Keyword.DEFAULT_WEIGHTS。
-     */
-    static final List<String> ADOPTION_KEYWORDS = List.of("狗", "犬", "送養", "動物之家", "收容", "流浪動物");
+    /** 狗、貓共用的領養關鍵字（順序固定，畫面上的關鍵字標籤照這個順序排）。權重取自 Keyword.DEFAULT_WEIGHTS。 */
+    static final List<String> COMMON_KEYWORDS = List.of("送養", "動物之家", "收容", "流浪動物");
+    /** 找狗時補的詞。 */
+    static final List<String> DOG_KEYWORDS = List.of("狗", "犬");
+    /** 找貓時補的詞。 */
+    static final List<String> CAT_KEYWORDS = List.of("貓");
 
     /** 依序執行五個步驟，子類別不能改順序。 */
     public final Report execute(Keyword... keywords) {
@@ -98,18 +100,28 @@ public abstract class AbstractCommand {
      * 計分用的關鍵字 = 使用者打的字 + 還沒出現的領養關鍵字。
      * 中文沒有空格斷詞，「台北領養狗」只會變成一個關鍵字；如果只用使用者打的字計分，
      * 大部分網站都會 0 分，排名就等於搜尋引擎原本的順序。
+     * 搜尋字提到貓就補貓的詞、提到狗就補狗的詞（見 adoptionKeywordsFor）。
      * 使用者自己寫了同名的詞（例如 送養:3）時，以使用者的權重為準。
      */
     static List<Keyword> withAdoptionKeywords(Keyword... keywords) {
         List<Keyword> result = new ArrayList<>(Arrays.asList(keywords));
         Set<String> names = new HashSet<>();
         for (Keyword k : keywords) names.add(k.getName());
-        for (String name : ADOPTION_KEYWORDS) {
+        for (String name : adoptionKeywordsFor(Species.wantedBy(result))) {
             if (names.add(name)) {
                 result.add(new Keyword(name, Keyword.DEFAULT_WEIGHTS.getOrDefault(name, 1.0)));
             }
         }
         return result;
+    }
+
+    /** 依要找的物種決定補哪些詞：只找貓就不加「狗、犬」，只找狗就不加「貓」，都沒提到就兩種都加。 */
+    static List<String> adoptionKeywordsFor(Set<Species> wanted) {
+        List<String> names = new ArrayList<>();
+        if (wanted.contains(Species.DOG)) names.addAll(DOG_KEYWORDS);
+        if (wanted.contains(Species.CAT)) names.addAll(CAT_KEYWORDS);
+        names.addAll(COMMON_KEYWORDS);
+        return names;
     }
 
     /** 步驟 2：每個網站一個工作，交給執行緒池；結果依 seeds 原本的順序放入 BoManager。 */

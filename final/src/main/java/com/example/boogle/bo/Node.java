@@ -33,6 +33,8 @@ public class Node {
     private final List<Keyword> keywords = new ArrayList<>();
     // 本頁找到的子頁連結，交給 Tree 展開
     private List<String> subLinks = new ArrayList<>();
+    // 本頁可能是動物照片的圖片網址（只顯示，不計分）
+    private List<HTMLHandler.PageImage> images = new ArrayList<>();
     // 本頁加上子頁的加權總分
     private double sum;
 
@@ -50,6 +52,7 @@ public class Node {
         String body = h.getBody(html);
         for (Keyword k : keywords) k.countIn(body);
         subLinks = h.getSubLink(html, url);
+        images = h.getImages(html, url);
     }
 
     /** 本頁各關鍵字分數加總。 */
@@ -99,5 +102,6 @@ public class Node {
     public List<Node> getChildren()    { return children; }
     public List<Keyword> getKeywords() { return keywords; }
     public List<String> getSubLinks()  { return subLinks; }
+    public List<HTMLHandler.PageImage> getImages() { return images; }
     public double getSum()             { return sum; }
 }

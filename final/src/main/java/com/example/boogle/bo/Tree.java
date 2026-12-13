@@ -3,6 +3,7 @@ package com.example.boogle.bo;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Queue;
 import java.util.Set;
@@ -130,6 +131,47 @@ public class Tree {
             }
         }
         return best;
+    }
+
+    /** 結果頁每個網站最多顯示幾張縮圖。 */
+    public static final int PREVIEW_IMAGES = 4;
+
+    /**
+     * 結果頁的縮圖網址，最多 PREVIEW_IMAGES 張。只用來顯示，不影響分數與排名。
+     * 依搜尋的物種挑圖（看圖片的 alt 文字與檔名）：
+     *  1. 先放「看得出是要找的物種」的圖，例如搜貓時 alt 有「貓」或檔名有 cat
+     *  2. 再放看不出物種的圖
+     *  3. 看得出是「另一種」動物的圖不放，例如搜貓時不放 alt 寫「狗」的圖
+     * 每一層都從最相關那一頁（bestPage）開始，再依前序走訪補其他頁，網址重複只留一張。
+     */
+    public List<String> getPreviewImages() {
+        Set<Species> wanted = Species.wantedBy(keywords);
+        List<Node> pages = new ArrayList<>();
+        pages.add(bestPage());
+        pages.addAll(toList());
+
+        Set<String> matched = new LinkedHashSet<>();
+        Set<String> unknown = new LinkedHashSet<>();
+        for (Node page : pages) {
+            for (HTMLHandler.PageImage img : page.getImages()) {
+                Set<Species> shown = Species.mentionedIn(img.alt() + " " + fileName(img.url()));
+                if (shown.isEmpty()) {
+                    unknown.add(img.url());
+                } else if (shown.stream().anyMatch(wanted::contains)) {
+                    matched.add(img.url());
+                }   // 只看得出是別的物種：不放
+            }
+        }
+        List<String> result = new ArrayList<>();
+        for (String url : matched) if (result.size() < PREVIEW_IMAGES) result.add(url);
+        for (String url : unknown) if (result.size() < PREVIEW_IMAGES && !result.contains(url)) result.add(url);
+        return result;
+    }
+
+    /** 網址最後一段（檔名），例如 .../pets/cat_01.jpg → cat_01.jpg。 */
+    private static String fileName(String url) {
+        String path = url.split("[?#]", 2)[0];
+        return path.substring(path.lastIndexOf('/') + 1);
     }
 
     /** 前序走訪轉成 List，供前端顯示各頁明細。 */

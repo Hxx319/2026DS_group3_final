@@ -159,9 +159,16 @@ class CommandTest {
     @Test
     void userWeightWinsOverDefaultWeight() {
         List<Keyword> kws = AbstractCommand.withAdoptionKeywords(new Keyword("送養", 3));
-        assertEquals(6, kws.size());
+        assertEquals(7, kws.size());                                  // 沒提到狗或貓：狗、犬、貓都補
         assertEquals("送養", kws.get(0).getName());
         assertEquals(3.0, kws.get(0).getWeight());
+    }
+
+    @Test
+    void catSearchAddsCatWordsInsteadOfDogWords() {
+        List<String> names = new ArrayList<>();
+        for (Keyword k : AbstractCommand.withAdoptionKeywords(new Keyword("領養貓", 1))) names.add(k.getName());
+        assertEquals(List.of("領養貓", "貓", "送養", "動物之家", "收容", "流浪動物"), names);
     }
 
     @Test

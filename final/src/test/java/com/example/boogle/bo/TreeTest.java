@@ -69,4 +69,36 @@ class TreeTest {
         assertEquals("http://s/b", t.bestPage().getUrl());
         assertEquals(1, t.bestPage().getLevel());
     }
+
+    @Test
+    void previewImagesStartFromBestPageAndStopAtFour() {
+        FakeHTMLHandler h = new FakeHTMLHandler()
+                .page("http://s/", "首頁", "送養", "http://s/a", "http://s/b")
+                .page("http://s/a", "A", "")
+                .page("http://s/b", "B", "送養 送養 送養")
+                .images("http://s/", "home1.jpg", "dup.jpg")
+                .images("http://s/a", "a1.jpg", "a2.jpg")
+                .images("http://s/b", "b1.jpg", "dup.jpg");
+        Tree t = new Tree("站", "http://s/", KWS);
+        t.buildTree(h);
+        // 先拿 bestPage（B）的圖，再依前序補首頁、A；重複的只留一張
+        assertEquals(List.of("b1.jpg", "dup.jpg", "home1.jpg", "a1.jpg"), t.getPreviewImages());
+        assertTrue(new Tree("空", "http://x/", KWS).getPreviewImages().isEmpty());   // 沒圖就是空清單
+    }
+
+    @Test
+    void previewImagesFollowTheSpeciesBeingSearched() {
+        FakeHTMLHandler h = new FakeHTMLHandler()
+                .page("http://s/", "首頁", "送養")
+                .images("http://s/", "p1.jpg|可愛狗狗小黑", "p2.jpg", "pets/cat_03.jpg", "p4.jpg|橘貓咪咪",
+                        "category.jpg");
+        Tree cats = new Tree("站", "http://s/", List.of(new Keyword("貓", 1.0)));
+        cats.buildTree(h);
+        // 找貓：先放看得出是貓的，再放看不出物種的；alt 寫狗的不放；category 不是 cat
+        assertEquals(List.of("pets/cat_03.jpg", "p4.jpg", "p2.jpg", "category.jpg"), cats.getPreviewImages());
+
+        Tree dogs = new Tree("站", "http://s/", List.of(new Keyword("狗", 1.0)));
+        dogs.buildTree(h);
+        assertEquals(List.of("p1.jpg", "p2.jpg", "category.jpg"), dogs.getPreviewImages());
+    }
 }
