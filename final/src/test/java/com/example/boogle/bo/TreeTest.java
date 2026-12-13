@@ -26,6 +26,40 @@ class TreeTest {
     }
 
     @Test
+    void childrenCanAddAtMostTheHomePageScore() {
+        FakeHTMLHandler h = new FakeHTMLHandler()
+                .page("http://s/", "首頁", "送養", "http://s/a", "http://s/b")   // 本頁 2 分
+                .page("http://s/a", "子頁", "送養 送養 送養")                     // 6 分
+                .page("http://s/b", "子頁", "送養 送養 送養");                    // 6 分
+        Tree t = new Tree("站", "http://s/", KWS);
+        t.buildTree(h);
+        assertEquals(2 + 2, t.getScore(), 1e-9);          // 子頁本來可加 6 分，只能加到 2 分
+
+        FakeHTMLHandler shop = new FakeHTMLHandler()
+                .page("http://p/", "寵物店", "價格", "http://p/a")
+                .page("http://p/a", "子頁", "送養 送養 送養");
+        Tree p = new Tree("店", "http://p/", List.of(new Keyword("送養", 2.0), new Keyword("價格", -2.0)));
+        p.buildTree(shop);
+        assertEquals(-2, p.getScore(), 1e-9);             // 首頁負分：子頁加不了分
+    }
+
+    @Test
+    void pageMostlyAboutTheOtherSpeciesIsDiscounted() {
+        FakeHTMLHandler h = new FakeHTMLHandler()
+                .page("http://cat/", "貓咪送養", "貓 貓 貓 狗 送養 送養 送養 送養 送養");
+        List<Keyword> dogSearch = List.of(new Keyword("狗", 1.0), new Keyword("送養", 2.0));
+        Tree t = new Tree("貓站", "http://cat/", dogSearch);
+        t.buildTree(h);
+        assertTrue(t.getRoot().isOffTopic());
+        assertEquals((1 + 10) * Node.OFF_TOPIC_FACTOR, t.getScore(), 1e-9);   // 本來 11 分，打 2 折
+
+        Tree both = new Tree("貓站", "http://cat/", List.of(new Keyword("送養", 2.0), new Keyword("狗", 1.0),
+                new Keyword("貓", 1.0)));
+        both.buildTree(h);
+        assertFalse(both.getRoot().isOffTopic());                                // 狗貓都找：不打折
+    }
+
+    @Test
     void buildTreeStopsAtSixPagesAndOneLevel() {
         FakeHTMLHandler h = new FakeHTMLHandler()
                 .page("http://s/", "首頁", "",
@@ -68,5 +102,37 @@ class TreeTest {
         assertEquals("http://s/", pages.get(0).getUrl());
         assertEquals("http://s/b", t.bestPage().getUrl());
         assertEquals(1, t.bestPage().getLevel());
+    }
+
+    @Test
+    void previewImagesStartFromBestPageAndStopAtFour() {
+        FakeHTMLHandler h = new FakeHTMLHandler()
+                .page("http://s/", "首頁", "送養", "http://s/a", "http://s/b")
+                .page("http://s/a", "A", "")
+                .page("http://s/b", "B", "送養 送養 送養")
+                .images("http://s/", "home1.jpg", "dup.jpg")
+                .images("http://s/a", "a1.jpg", "a2.jpg")
+                .images("http://s/b", "b1.jpg", "dup.jpg");
+        Tree t = new Tree("站", "http://s/", KWS);
+        t.buildTree(h);
+        // 先拿 bestPage（B）的圖，再依前序補首頁、A；重複的只留一張
+        assertEquals(List.of("b1.jpg", "dup.jpg", "home1.jpg", "a1.jpg"), t.getPreviewImages());
+        assertTrue(new Tree("空", "http://x/", KWS).getPreviewImages().isEmpty());   // 沒圖就是空清單
+    }
+
+    @Test
+    void previewImagesFollowTheSpeciesBeingSearched() {
+        FakeHTMLHandler h = new FakeHTMLHandler()
+                .page("http://s/", "首頁", "送養")
+                .images("http://s/", "p1.jpg|可愛狗狗小黑", "p2.jpg", "pets/cat_03.jpg", "p4.jpg|橘貓咪咪",
+                        "category.jpg");
+        Tree cats = new Tree("站", "http://s/", List.of(new Keyword("貓", 1.0)));
+        cats.buildTree(h);
+        // 找貓：先放看得出是貓的，再放看不出物種的；alt 寫狗的不放；category 不是 cat
+        assertEquals(List.of("pets/cat_03.jpg", "p4.jpg", "p2.jpg", "category.jpg"), cats.getPreviewImages());
+
+        Tree dogs = new Tree("站", "http://s/", List.of(new Keyword("狗", 1.0)));
+        dogs.buildTree(h);
+        assertEquals(List.of("p1.jpg", "p2.jpg", "category.jpg"), dogs.getPreviewImages());
     }
 }

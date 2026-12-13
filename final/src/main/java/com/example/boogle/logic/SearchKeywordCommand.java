@@ -5,14 +5,14 @@ import java.util.List;
 import com.example.boogle.bo.Keyword;
 
 /**
- * SearchKeywordCommand：對 5 個指定的認養網站排名（signal = S）。
+ * SearchKeywordCommand：對 7 個指定的網站排名（signal = S）。
  *
  * 負責：C（搜尋流程）
  */
 public class SearchKeywordCommand extends AbstractCommand {
 
     /*
-     * 寫在程式裡的 5 個認養網站。
+     * 寫在程式裡的 7 個網站：5 個領養網站，加上 2 個對照組（見最後兩行）。
      * 12/13 換掉 3 個（見 crawler-verification.txt 的實測）：
      *  - 毛起來幸福站：Java 驗證不了 HTTPS 憑證，永遠下載失敗
      *  - 台灣善牧：網址是兒少中途之家捐款頁，跟狗無關
@@ -25,7 +25,11 @@ public class SearchKeywordCommand extends AbstractCommand {
             new Seed("中華民國保護動物協會", "https://www.apatw.org/"),
             new Seed("台灣防止虐待動物協會（領養小站）", "https://www.spca.org.tw/help/adopt"),
             new Seed("PACK 台灣認養地圖", "https://packtw.org/find-a-dog"),
-            new Seed("高雄市動物收容", "https://livestock.kcg.gov.tw/Pets/DongwuShourong"));
+            new Seed("高雄市動物收容", "https://livestock.kcg.gov.tw/Pets/DongwuShourong"),
+            // 對照組 1：只送養貓。搜「貓」時應該排前面，搜「狗」時應該排後面
+            new Seed("台灣認養地圖（貓咪送養）", "https://www.meetpets.org.tw/pets/cat"),
+            // 對照組 2：賣幼犬的寵物店，「犬」「寶寶」很多但沒有送養、收容這類領養的詞，應該排在領養網站後面
+            new Seed("天晴寵物殿堂（幼犬買賣）", "https://www.sunny-puppy.com/"));
 
     /** 回傳 SITES。 */
     @Override

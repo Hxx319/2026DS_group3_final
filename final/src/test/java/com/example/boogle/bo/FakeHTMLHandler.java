@@ -47,4 +47,22 @@ class FakeHTMLHandler extends HTMLHandler {
     public List<String> getSubLink(String html, String baseUrl) {
         return links.getOrDefault(html, List.of());
     }
+
+    private final Map<String, List<PageImage>> images = new HashMap<>();
+
+    /** 替某個假網頁加上圖片，每張圖寫成「網址」或「網址|alt 文字」。 */
+    FakeHTMLHandler images(String url, String... imageUrls) {
+        List<PageImage> list = new ArrayList<>();
+        for (String s : imageUrls) {
+            String[] parts = s.split("\\|", 2);
+            list.add(new PageImage(parts[0], parts.length > 1 ? parts[1] : ""));
+        }
+        images.put(url, list);
+        return this;
+    }
+
+    @Override
+    public List<PageImage> getImages(String html, String baseUrl) {
+        return images.getOrDefault(html, List.of());
+    }
 }

@@ -11,8 +11,10 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
@@ -193,6 +195,88 @@ public class HTMLHandler {
             }
         });
         return links.stream().map(URI::toString).toList();
+    }
+
+    /** 每頁最多收幾張圖片。 */
+    public static final int MAX_IMAGES = 12;
+    /** 不是動物照片的圖：向量圖、動圖、圖示、內嵌資料。 */
+    private static final Pattern NOT_PHOTO_EXT = Pattern.compile("(?i).*\\.(?:svg|gif|ico|bmp)$");
+    /** 網址或 alt 含這些字的多半是網站裝飾，不是動物。 */
+    private static final Pattern NOT_PHOTO_WORD = Pattern.compile(
+            "(?i)logo|icon|banner|btn|button|sprite|arrow|loading|spacer|blank|pixel|qrcode|qr-code"
+                    + "|facebook|line_|instagram|youtube|twitter|share|social|avatar|placeholder|badge");
+    /** 延遲載入的網站常把真正的網址放在這些屬性，src 只是佔位圖。 */
+    private static final String[] LAZY_SRC = {"data-src", "data-original", "data-lazy-src"};
+
+    /** 一張圖片：絕對網址與 alt 文字（沒寫 alt 時為空字串），alt 用來判斷是狗還是貓。 */
+    public record PageImage(String url, String alt) {}
+
+    /**
+     * 取出網頁裡可能是動物照片的圖片（絕對網址、去重、依出現順序，最多 MAX_IMAGES 張）。
+     * 圖片常放在 CDN，所以不限同網域；略過圖示、logo、svg/gif、寬或高小於 80 的圖。
+     * 只能抓到原始 HTML 裡的 <img>，用 JavaScript 載入的圖片抓不到。
+     */
+    public List<PageImage> getImages(String html, String baseUrl) {
+        final URI base;
+        try {
+            base = URI.create(baseUrl);
+            if (!isHttp(base) || base.getHost() == null) return List.of();
+        } catch (IllegalArgumentException | NullPointerException e) {
+            return List.of();
+        }
+        Map<String, PageImage> images = new LinkedHashMap<>();   // 網址 → 圖片，同網址只留第一張
+        parse(html, new HTMLEditorKit.ParserCallback() {
+            @Override
+            public void handleSimpleTag(HTML.Tag tag, MutableAttributeSet attrs, int pos) {
+                if (tag == HTML.Tag.IMG) collect(attrs);
+            }
+            @Override
+            public void handleStartTag(HTML.Tag tag, MutableAttributeSet attrs, int pos) {
+                if (tag == HTML.Tag.IMG) collect(attrs);   // 寫成 <img ...></img> 時
+            }
+            private void collect(MutableAttributeSet attrs) {
+                if (images.size() >= MAX_IMAGES) return;
+                String src = null;
+                for (String lazy : LAZY_SRC) {
+                    Object v = attrs.getAttribute(lazy);
+                    if (v != null && !v.toString().isBlank()) { src = v.toString(); break; }
+                }
+                if (src == null) {
+                    Object v = attrs.getAttribute(HTML.Attribute.SRC);
+                    if (v == null) return;
+                    src = v.toString();
+                }
+                src = src.strip();
+                if (src.isEmpty() || src.startsWith("data:")) return;
+                Object alt = attrs.getAttribute(HTML.Attribute.ALT);
+                if (alt != null && NOT_PHOTO_WORD.matcher(alt.toString()).find()) return;
+                if (tooSmall(attrs.getAttribute(HTML.Attribute.WIDTH))
+                        || tooSmall(attrs.getAttribute(HTML.Attribute.HEIGHT))) return;
+                try {
+                    URI target = withoutFragment(base.resolve(src.replace(" ", "%20")).normalize());
+                    if (!isHttp(target) || target.getHost() == null) return;
+                    String path = target.getPath() == null ? "" : target.getPath();
+                    if (NOT_PHOTO_EXT.matcher(path).matches()) return;
+                    if (NOT_PHOTO_WORD.matcher(target.toString()).find()) return;
+                    String url = target.toString();
+                    images.putIfAbsent(url, new PageImage(url, alt == null ? "" : cleanText(alt.toString())));
+                } catch (IllegalArgumentException ignored) {
+                    // 單一破損的 src 不影響其餘圖片。
+                }
+            }
+        });
+        return new ArrayList<>(images.values());
+    }
+
+    /** width / height 屬性是小於 80 的數字（例如 width="24"）就當作圖示。 */
+    private static boolean tooSmall(Object value) {
+        if (value == null) return false;
+        String digits = value.toString().strip().replaceAll("(?i)px$", "");
+        try {
+            return Integer.parseInt(digits) < 80;
+        } catch (NumberFormatException e) {
+            return false;   // "100%" 之類的寫法不判斷
+        }
     }
 
     /** Google 自動完成；保留順序、去重，最多十個，失敗回傳空清單。 */

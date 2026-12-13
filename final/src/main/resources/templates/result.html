@@ -49,12 +49,22 @@
                     <td>
                         <a th:href="${tree.bestPage().url}" th:text="${tree.name}" target="_blank" rel="noopener"></a>
                         <div class="url" th:text="${tree.root.url}"></div>
+                        <!-- 縮圖：圖片屬於原網站，點了開原網頁；載入失敗或太小（圖示）就藏起來 -->
+                        <div class="thumbs" th:unless="${#lists.isEmpty(tree.previewImages)}">
+                            <a th:each="img : ${tree.previewImages}" th:href="${tree.bestPage().url}"
+                               target="_blank" rel="noopener">
+                                <img th:src="${img}" alt="" loading="lazy" referrerpolicy="no-referrer"
+                                     onerror="this.parentNode.style.display='none'"
+                                     onload="if (this.naturalWidth < 80 || this.naturalHeight < 80) this.parentNode.style.display='none'">
+                            </a>
+                        </div>
                         <details>
                             <summary>各頁明細</summary>
                             <div class="page" th:each="node : ${tree.toList()}">
                                 <span th:text="${node.root} ? '[首頁]' : '└ 子頁'"></span>
                                 <span th:text="${node.name}"></span>：
                                 <b th:text="${#numbers.formatDecimal(node.ownScore(), 1, 1)}"></b> 分
+                                <span th:if="${node.offTopic}" style="color:#a50e0e;">（主要在講別種動物，打 2 折）</span>
                                 （<span th:each="k, ks : ${node.keywords}"
                                         th:text="${k.name} + '=' + ${k.count} + (${ks.last} ? '' : '、')"></span>）
                             </div>

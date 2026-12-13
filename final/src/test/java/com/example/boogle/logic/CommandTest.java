@@ -1,6 +1,7 @@
 package com.example.boogle.logic;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -152,16 +153,57 @@ class CommandTest {
         assertEquals("台北領養狗", tavily.lastQuery);                  // Tavily 只收到使用者打的字
         List<String> names = new ArrayList<>();
         for (Keyword k : r.getKeywords()) names.add(k.getName());
-        assertEquals(List.of("台北領養狗", "狗", "犬", "送養", "動物之家", "收容", "流浪動物"), names);
+        assertEquals(List.of("台北領養狗", "狗", "犬", "送養", "動物之家", "收容", "流浪動物",
+                "購買", "買賣", "出售", "販售", "價格", "寵物店", "犬舍"), names);
         assertTrue(r.getRanking().get(0).getScore() > 0);              // FakeHtml 的「狗 狗 送養」有算到分
     }
 
     @Test
     void userWeightWinsOverDefaultWeight() {
         List<Keyword> kws = AbstractCommand.withAdoptionKeywords(new Keyword("送養", 3));
-        assertEquals(6, kws.size());
+        assertEquals(14, kws.size());                                 // 沒提到狗或貓：狗、犬、貓都補，再加 7 個扣分詞
         assertEquals("送養", kws.get(0).getName());
         assertEquals(3.0, kws.get(0).getWeight());
+    }
+
+    @Test
+    void catSearchAddsCatWordsInsteadOfDogWords() {
+        List<String> names = new ArrayList<>();
+        for (Keyword k : AbstractCommand.withAdoptionKeywords(new Keyword("領養貓", 1))) names.add(k.getName());
+        assertEquals(List.of("領養貓", "貓", "送養", "動物之家", "收容", "流浪動物",
+                "購買", "買賣", "出售", "販售", "價格", "寵物店", "犬舍"), names);
+    }
+
+    @Test
+    void petShopWordsAreNegativeUnlessUserSaysOtherwise() {
+        List<Keyword> kws = AbstractCommand.withAdoptionKeywords(
+                new Keyword("狗", 1), new Keyword("送養", 2), new Keyword("價格", 0));
+        List<String> names = new ArrayList<>();
+        for (Keyword k : kws) {
+            names.add(k.getName());
+            if (k.getName().equals("價格")) assertEquals(0.0, k.getWeight());          // 使用者的權重為準
+            if (k.getName().equals("寵物店")) assertEquals(-2.0, k.getWeight());
+        }
+        assertTrue(names.contains("寵物店"));
+    }
+
+    @Test
+    void petShopIsOnlyPenalisedWhenSearchingForAdoption() {
+        List<String> names = new ArrayList<>();
+        for (Keyword k : AbstractCommand.withAdoptionKeywords(new Keyword("狗", 1), new Keyword("貓", 1))) {
+            names.add(k.getName());
+        }
+        assertEquals(List.of("狗", "貓", "犬", "送養", "動物之家", "收容", "流浪動物"), names);   // 沒有扣分詞
+        assertTrue(AbstractCommand.wantsAdoption(new Keyword("流浪狗", 1)));
+        assertFalse(AbstractCommand.wantsAdoption(new Keyword("領養", -1)));         // 負權重不算
+    }
+
+    @Test
+    void queryWithoutAnimalGetsDogAndCatAdded() {
+        FakeTavily tavily = new FakeTavily();
+        new TestTavilyCommand(tavily).execute(new Keyword("領養", 1));
+        assertEquals("領養 狗 貓", tavily.lastQuery);
+        assertEquals("領養 貓", TavilySearchCommand.withAnimalContext("領養 貓"));   // 已經有物種就不加
     }
 
     @Test
