@@ -12,7 +12,14 @@
         <p><a th:href="@{/}">回首頁</a>　或改選「指定網站」模式再試一次。</p>
     </div>
 
-    <div th:if="${report != null}">
+    <div th:if="${report != null}"
+         th:with="unavailable=${report.source != null and #strings.contains(report.source, '搜尋服務暫時無法使用')}">
+        <!-- 例外：Tavily 出錯（金鑰、額度、網路）。原因寫在 report.source 裡 -->
+        <div th:if="${unavailable}" class="message error">
+            <div th:text="${report.source}"></div>
+            <p>再按一次搜尋重試，或改選「指定網站」模式。</p>
+        </div>
+
         <div class="meta">
             來源：<span th:text="${report.source}"></span>
             ｜<span th:text="${#lists.size(report.ranking)}"></span> 個網站
@@ -25,7 +32,7 @@
         </div>
 
         <!-- 例外：查無結果 -->
-        <div th:if="${#lists.isEmpty(report.ranking)}" class="message empty">
+        <div th:if="${#lists.isEmpty(report.ranking) and !unavailable}" class="message empty">
             沒有找到結果。換幾個關鍵字，或改用另一種搜尋模式試試。
         </div>
 
