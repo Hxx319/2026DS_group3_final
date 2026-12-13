@@ -71,10 +71,10 @@ Mac 出現 `permission denied: ./mvnw` 時，把 `./mvnw` 換成 `sh ./mvnw` 即
 
 | 角色 | 負責人 | 負責的檔案（在 `final/src/main/` 底下） | 這部分用到的資料結構 |
 |---|---|---|---|
-| A 計分核心 | （填名字） | `bo/` 的 Keyword、Node、Tree、BoManager | 樹、佇列（BFS）、後序走訪、HashSet、自己寫的排序 |
-| B 爬蟲 | （填名字） | `service/HTMLHandler.java` | 字串處理、HashMap 快取 |
-| C 搜尋流程＋整合 | （填名字） | `logic/`、`service/TavilySearchService.java`、`eval/` | Command 與 Template Method、執行緒池 |
-| D 前端＋簡報 | （填名字） | `controller/`、`resources/templates/` | 樹狀資料的遞迴顯示 |
+| A 計分核心 | imapple777 | `bo/` 的 Keyword、Node、Tree、BoManager | 樹、佇列（BFS）、後序走訪、HashSet、自己寫的排序 |
+| B 爬蟲 | yogacc11 | `service/HTMLHandler.java` | 字串處理、HashMap 快取 |
+| C 搜尋流程＋整合 | Hxx319（3hsuan19） | `logic/`、`service/TavilySearchService.java`、`eval/` | Command 與 Template Method、執行緒池 |
+| D 前端＋簡報 | 114306008-ai | `controller/`、`resources/templates/` | 樹狀資料的遞迴顯示 |
 
 - 每個類別開頭都有 `TODO(A)`、`TODO(B)`…… 的待辦清單，照著做就好。
 - 只改自己負責的檔案。`pom.xml`、`application*.properties`、這份 README 是大家共用的，要改先在群組講。
