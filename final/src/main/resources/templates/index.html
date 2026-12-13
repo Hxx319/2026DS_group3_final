@@ -1,31 +1,30 @@
 <!DOCTYPE html>
-<!-- 負責：D（前端）。TODO(D)：排版、說明輸入語法 -->
+<!-- 負責：D（前端）。首頁：搜尋框、模式選擇、輸入語法說明 -->
 <html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Boogle 領養狗搜尋</title>
-    <style>
-        body { font-family: sans-serif; text-align: center; margin-top: 140px; }
-        h1 { font-size: 56px; color: #4285f4; margin-bottom: 8px; }
-        p.sub { color: #666; margin-top: 0; }
-        input[type=text] { width: 480px; padding: 12px 20px; font-size: 18px;
-                           border: 1px solid #ccc; border-radius: 24px; }
-        select, button { padding: 12px 18px; font-size: 16px; border-radius: 24px; }
-        button { border: none; background: #4285f4; color: white; cursor: pointer; }
-        .hint { color: #888; font-size: 14px; margin-top: 16px; }
-    </style>
-</head>
+<head th:replace="~{fragments :: head('Boogle 領養狗搜尋')}"></head>
 <body>
-    <h1>Boogle</h1>
-    <p class="sub">領養狗搜尋引擎</p>
-    <form action="/search" method="get">
-        <input type="text" name="q" th:value="${q != null ? q : '狗 犬 送養 動物之家 收容 流浪動物'}" autofocus>
+<div class="wrap" style="text-align:center; padding-top:100px;">
+    <h1 style="font-size:56px; color:#4285f4; margin-bottom:8px;">Boogle</h1>
+    <p style="color:#666; margin-top:0;">領養狗搜尋引擎：依「對領養有沒有幫助」重新排序</p>
+
+    <div th:if="${error}" class="message error" th:text="${error}"></div>
+
+    <form th:action="@{/search}" method="get" data-loading="true">
+        <input type="text" name="q" style="width:480px; padding:12px 20px; font-size:18px;"
+               th:value="${q != null ? q : '狗 犬 送養 動物之家 收容 流浪動物'}" autofocus>
         <select name="mode">
             <option value="S" th:selected="${mode == null or mode == 'S'}">指定網站</option>
             <option value="T" th:selected="${mode == 'T'}">Tavily 搜尋</option>
         </select>
         <button type="submit">搜尋</button>
     </form>
-    <div class="hint">空白分隔多個關鍵字；「詞:權重」自訂權重，例如 送養:3 販售:-1</div>
+
+    <div style="color:#777; font-size:14px; margin-top:22px; line-height:1.9;">
+        <div><b>指定網站</b>：對 5 個認養網站排名（快）　<b>Tavily 搜尋</b>：先用 Tavily 找網站再排名（慢，會用到額度）</div>
+        <div>空白分隔多個關鍵字　｜　<code>送養:3</code> 自訂權重　｜　<code>販售:-1</code> 負權重（扣分）</div>
+        <div>含空白的詞用引號包起來：<code>"流浪 動物"</code>、<code>「流浪 動物」</code></div>
+    </div>
+</div>
+<div th:replace="~{fragments :: loading}"></div>
 </body>
 </html>
