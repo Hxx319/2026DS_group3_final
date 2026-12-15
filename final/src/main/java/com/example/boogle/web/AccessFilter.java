@@ -27,8 +27,8 @@ public class AccessFilter implements Filter {
     private final SearchLimiter limiter;
 
     public AccessFilter(@Value("${boogle.password:}") String password,
-                        @Value("${boogle.tavily-per-hour:20}") int perHour,
-                        @Value("${boogle.tavily-per-day:200}") int perDay) {
+                        @Value("${boogle.tavily-per-hour:100}") int perHour,
+                        @Value("${boogle.tavily-per-day:500}") int perDay) {
         this.password = password == null ? "" : password;
         this.limiter = new SearchLimiter(perHour, perDay);
     }
