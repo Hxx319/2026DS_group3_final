@@ -171,6 +171,65 @@ class HTMLHandlerTest {
     }
 
     @Test
+    void privateAddressesAreBlockedWhenDeployed() throws Exception {
+        assertFalse(HTMLHandler.isPublicAddress(java.net.InetAddress.getByName("127.0.0.1")));
+        assertFalse(HTMLHandler.isPublicAddress(java.net.InetAddress.getByName("192.168.1.1")));
+        assertFalse(HTMLHandler.isPublicAddress(java.net.InetAddress.getByName("10.0.0.8")));
+        assertFalse(HTMLHandler.isPublicAddress(java.net.InetAddress.getByName("169.254.169.254")));
+        assertFalse(HTMLHandler.isPublicAddress(java.net.InetAddress.getByName("100.64.0.1")));
+        assertFalse(HTMLHandler.isPublicAddress(java.net.InetAddress.getByName("::1")));
+        assertFalse(HTMLHandler.isPublicAddress(java.net.InetAddress.getByName("fd00::1")));
+        assertTrue(HTMLHandler.isPublicAddress(java.net.InetAddress.getByName("8.8.8.8")));
+
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/secret", exchange -> {
+            byte[] bytes = "<title>內部資料</title>".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (var body = exchange.getResponseBody()) { body.write(bytes); }
+        });
+        server.start();
+        try {
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/secret";
+            assertEquals("", new HTMLHandler(true).getHTML(url));           // 部署時：擋掉
+            assertTrue(new HTMLHandler(false).getHTML(url).contains("內部資料")); // 本機開發：照常
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void largeAndNonTextResponsesAreLimited() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/huge", exchange -> {
+            byte[] chunk = "a".repeat(100_000).getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+            exchange.sendResponseHeaders(200, 0);                             // 長度不明的串流
+            try (var body = exchange.getResponseBody()) {
+                for (int i = 0; i < 30; i++) body.write(chunk);               // 3 MB
+            } catch (java.io.IOException ignored) {
+                // 爬蟲讀夠了就關掉連線，這裡寫不進去是正常的
+            }
+        });
+        server.createContext("/video", exchange -> {
+            byte[] bytes = new byte[1000];
+            exchange.getResponseHeaders().set("Content-Type", "video/mp4");
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (var body = exchange.getResponseBody()) { body.write(bytes); }
+        });
+        server.start();
+        try {
+            String base = "http://127.0.0.1:" + server.getAddress().getPort();
+            assertEquals(HTMLHandler.MAX_BYTES, h.getHTML(base + "/huge").length());   // 截斷在 1 MB
+            assertEquals("", h.getHTML(base + "/video"));
+            assertTrue(HTMLHandler.isTextType("text/html; charset=Big5"));
+            assertTrue(HTMLHandler.isTextType(""));
+            assertFalse(HTMLHandler.isTextType("image/jpeg"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void relatedKeywordsEncodeQueriesRemoveDuplicatesAndLimitResults() {
         HTMLHandler fake = new HTMLHandler() {
             @Override
