@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import com.example.boogle.bo.Keyword;
+import com.example.boogle.bo.Tree;
 import com.example.boogle.logic.Facade;
 import com.example.boogle.logic.Report;
 import com.example.boogle.logic.Seed;
@@ -45,10 +46,13 @@ public class SearchController {
     @GetMapping("/search")
     public String search(@RequestParam(defaultValue = "") String q,
                          @RequestParam(defaultValue = Facade.SIGNAL_SITES) String mode,
+                         @RequestParam(required = false) String only,
                          HttpSession session,
                          Model model) {
+        boolean onlyBreed = "breed".equals(only);
         model.addAttribute("q", q);
         model.addAttribute("mode", mode);
+        model.addAttribute("only", onlyBreed);
         if (q.isBlank()) {
             model.addAttribute("error", "請先輸入關鍵字，再按搜尋。");
             return "index";
@@ -61,6 +65,7 @@ public class SearchController {
         try {
             Report report = runSearch(q, mode, keywords, session);
             model.addAttribute("report", report);
+            addBreedView(report, onlyBreed, model);
         } catch (Exception e) {
             model.addAttribute("error", describe(e));
         }
@@ -109,6 +114,44 @@ public class SearchController {
             session.removeAttribute("lastReport");
         }
         return report;
+    }
+
+    /** 搜尋字裡的品種（正權重的品種關鍵字名稱）。 */
+    static List<String> breedNames(Report report) {
+        List<String> names = new ArrayList<>();
+        if (report.getKeywords() == null) return names;
+        for (Keyword k : report.getKeywords()) {
+            if (k.isBreed() && k.getWeight() > 0) names.add(k.getName());
+        }
+        return names;
+    }
+
+    /**
+     * 結果頁要顯示的排名：勾選「只看提到品種的網站」而且搜尋字有品種時，
+     * 只留下至少提到其中一個品種的網站，並記下藏了幾個。
+     */
+    static List<Tree> visibleRanking(Report report, List<String> breeds, boolean onlyBreed) {
+        List<Tree> all = report.getRanking() == null ? new ArrayList<>() : report.getRanking();
+        if (!onlyBreed || breeds.isEmpty()) return all;
+        List<Tree> shown = new ArrayList<>();
+        for (Tree t : all) {
+            for (String b : breeds) {
+                if (t.mentionCount(b) > 0) {
+                    shown.add(t);
+                    break;
+                }
+            }
+        }
+        return shown;
+    }
+
+    private static void addBreedView(Report report, boolean onlyBreed, Model model) {
+        List<String> breeds = breedNames(report);
+        List<Tree> ranking = visibleRanking(report, breeds, onlyBreed);
+        model.addAttribute("breeds", breeds);
+        model.addAttribute("ranking", ranking);
+        model.addAttribute("hiddenCount",
+                (report.getRanking() == null ? 0 : report.getRanking().size()) - ranking.size());
     }
 
     /** 網址 → 搜尋引擎原本的名次（從 1 開始），給對照頁算名次升降。 */

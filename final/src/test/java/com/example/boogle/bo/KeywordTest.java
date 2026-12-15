@@ -1,6 +1,7 @@
 package com.example.boogle.bo;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -49,6 +50,18 @@ class KeywordTest {
         k.countIn("領養".repeat(50));
         assertEquals(50, k.getCount());                  // 次數照實記錄
         assertEquals(Keyword.MAX_COUNTED * 1.0, k.getScore(), 1e-9);
+    }
+
+    @Test
+    void breedKeywordCountsEveryAliasButOnlyWholeEnglishWords() {
+        Keyword k = Keyword.breed(Breed.find("柴犬"), Keyword.BREED_WEIGHT);
+        k.countIn("柴犬小黑、柴柴阿福，還有 Shiba；shibainu 不算");
+        assertEquals(3, k.getCount());
+        assertTrue(k.isBreed());
+        assertTrue(k.copy().isBreed());                       // 複製給每一頁時別名要保留
+        Keyword plain = new Keyword("柴犬", 1);
+        plain.countIn("柴犬 柴柴");
+        assertEquals(1, plain.getCount());                    // 一般關鍵字不看別名
     }
 
     @Test

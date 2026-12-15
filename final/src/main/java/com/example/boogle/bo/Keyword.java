@@ -1,5 +1,6 @@
 package com.example.boogle.bo;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -29,10 +30,26 @@ public class Keyword {
     private final double weight;
     // 在單一網頁中出現的次數
     private int count;
+    // 品種關鍵字的所有別名（含 name）；一般關鍵字為空清單
+    private final List<String> aliases;
+
+    /** 搜尋字是品種、而且沒有自己寫權重時，品種關鍵字的權重。 */
+    public static final double BREED_WEIGHT = 4.0;
 
     public Keyword(String name, double weight) {
+        this(name, weight, List.of());
+    }
+
+    /** 品種關鍵字：網頁裡出現任何一個別名都算一次（例如「柴犬」「柴柴」「shiba」）。 */
+    public Keyword(String name, double weight, List<String> aliases) {
         this.name = name;
         this.weight = weight;
+        this.aliases = aliases == null ? List.of() : List.copyOf(aliases);
+    }
+
+    /** 品種關鍵字（畫面上會標示各網站提到幾次）。 */
+    public static Keyword breed(Breed b, double weight) {
+        return new Keyword(b.getName(), weight, b.getAliases());
     }
 
     /** 把「送養:2」轉成 Keyword，沒寫權重時套用 DEFAULT_WEIGHTS。 */
@@ -73,6 +90,10 @@ public class Keyword {
             count = 0;
             return;
         }
+        if (!aliases.isEmpty()) {
+            count = countAliases(text);
+            return;
+        }
 
         String lowerText = text.toLowerCase();
         String lowerName = name.toLowerCase();
@@ -107,12 +128,32 @@ public class Keyword {
 
     /** 複製一份同名、同權重、次數歸零的 Keyword，讓每個 Node 各自計數。 */
     public Keyword copy() {
-        return new Keyword(name, weight);
+        return new Keyword(name, weight, aliases);
+    }
+
+    /** 每個別名各算一次再相加；英文別名要是完整的字（避免 "persian" 以外的字被誤算）。 */
+    private int countAliases(String text) {
+        String lowerText = text.toLowerCase();
+        int total = 0;
+        for (String alias : aliases) {
+            String a = alias.toLowerCase();
+            if (a.chars().allMatch(c -> c < 128)) {
+                java.util.regex.Matcher m = java.util.regex.Pattern
+                        .compile("(?<![a-z])" + java.util.regex.Pattern.quote(a) + "(?![a-z])")
+                        .matcher(lowerText);
+                while (m.find()) total++;
+            } else {
+                for (int i = lowerText.indexOf(a); i >= 0; i = lowerText.indexOf(a, i + a.length())) total++;
+            }
+        }
+        return total;
     }
 
     public String getName()   { return name; }
     public double getWeight() { return weight; }
     public int getCount()     { return count; }
+    public boolean isBreed()  { return !aliases.isEmpty(); }
+    public List<String> getAliases() { return aliases; }
 
     @Override
     public String toString() {

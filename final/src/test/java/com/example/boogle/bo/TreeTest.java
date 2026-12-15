@@ -77,6 +77,17 @@ class TreeTest {
     }
 
     @Test
+    void mentionCountAddsUpAllPages() {
+        FakeHTMLHandler h = new FakeHTMLHandler()
+                .page("http://s/", "首頁", "柴柴 送養", "http://s/a")
+                .page("http://s/a", "子頁", "柴犬 柴犬 shiba");
+        Tree t = new Tree("站", "http://s/", List.of(Keyword.breed(Breed.find("柴犬"), 4.0)));
+        t.buildTree(h);
+        assertEquals(4, t.mentionCount("柴犬"));
+        assertEquals(0, t.mentionCount("柯基"));
+    }
+
+    @Test
     void buildTreeStopsAtSixPagesAndOneLevel() {
         FakeHTMLHandler h = new FakeHTMLHandler()
                 .page("http://s/", "首頁", "",

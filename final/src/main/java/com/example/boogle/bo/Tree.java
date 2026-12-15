@@ -141,6 +141,17 @@ public class Tree {
         return best;
     }
 
+    /** 某個關鍵字在這個網站各頁加起來出現幾次（實際次數，不受每頁 10 次上限影響）。 */
+    public int mentionCount(String keywordName) {
+        int total = 0;
+        for (Node page : toList()) {
+            for (Keyword k : page.getKeywords()) {
+                if (k.getName().equals(keywordName)) total += k.getCount();
+            }
+        }
+        return total;
+    }
+
     /** 各頁裡最高的領養等級（0～3），給結果頁顯示提示用。 */
     public int getAdoptionLevel() {
         int level = 0;
