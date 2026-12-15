@@ -60,6 +60,23 @@ class TreeTest {
     }
 
     @Test
+    void adoptionListingGetsBonusAndArticleGetsPenalty() {
+        FakeHTMLHandler h = new FakeHTMLHandler()
+                .page("http://s/adopt", "待認養動物",
+                        "待認養 小黑 性別 公 年齡 2 毛色 黑 品種 米克斯 體型 中 認養申請 送養")
+                .page("http://s/blog/1", "領養狗懶人包", "送養");
+        Tree listing = new Tree("站", "http://s/adopt", KWS);
+        listing.buildTree(h);
+        assertEquals(3, listing.getAdoptionLevel());
+        assertEquals(2 + Node.ANIMAL_BONUS, listing.getScore(), 1e-9);   // 送養 1 次 × 2，再加 60
+
+        Tree article = new Tree("站", "http://s/blog/1", KWS);
+        article.buildTree(h);
+        assertTrue(article.getRoot().isArticle());
+        assertEquals(2 + Node.ARTICLE_PENALTY, article.getScore(), 1e-9); // 文章扣 30
+    }
+
+    @Test
     void buildTreeStopsAtSixPagesAndOneLevel() {
         FakeHTMLHandler h = new FakeHTMLHandler()
                 .page("http://s/", "首頁", "",

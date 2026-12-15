@@ -49,6 +49,8 @@
                     <td>
                         <a th:href="${tree.bestPage().url}" th:text="${tree.name}" target="_blank" rel="noopener"></a>
                         <div class="url" th:text="${tree.root.url}"></div>
+                        <div class="meta" th:if="${tree.adoptionLevel >= 2}" style="margin:2px 0 0; color:#0b8043;"
+                             th:text="${tree.adoptionLevel >= 3} ? '可能有待認養的動物（請到原網站確認目前狀態）' : '找到認養專區／列表（請到原網站確認）'"></div>
                         <!-- 縮圖：圖片屬於原網站，點了開原網頁；載入失敗或太小（圖示）就藏起來 -->
                         <div class="thumbs" th:unless="${#lists.isEmpty(tree.previewImages)}">
                             <a th:each="img : ${tree.previewImages}" th:href="${tree.bestPage().url}"
@@ -65,6 +67,9 @@
                                 <span th:text="${node.name}"></span>：
                                 <b th:text="${#numbers.formatDecimal(node.ownScore(), 1, 1)}"></b> 分
                                 <span th:if="${node.offTopic}" style="color:#a50e0e;">（主要在講別種動物，打 2 折）</span>
+                                <span th:if="${node.adoptionLevel >= 3}" style="color:#0b8043;">（有待認養動物資料 +60）</span>
+                                <span th:if="${node.adoptionLevel == 2}" style="color:#0b8043;">（認養專區／列表 +30）</span>
+                                <span th:if="${node.adoptionLevel < 2 and node.article}" style="color:#a50e0e;">（文章 −30）</span>
                                 （<span th:each="k, ks : ${node.keywords}"
                                         th:text="${k.name} + '=' + ${k.count} + (${ks.last} ? '' : '、')"></span>）
                             </div>

@@ -150,7 +150,7 @@ class CommandTest {
     void scoringAddsAdoptionKeywordsButQueryStaysAsTyped() {
         FakeTavily tavily = new FakeTavily();
         Report r = new TestTavilyCommand(tavily).execute(new Keyword("台北領養狗", 1));
-        assertEquals("台北領養狗", tavily.lastQuery);                  // Tavily 只收到使用者打的字
+        assertEquals("台北領養狗 待認養 動物之家", tavily.lastQuery);   // 搜尋領養：補上清單頁才會用的詞
         List<String> names = new ArrayList<>();
         for (Keyword k : r.getKeywords()) names.add(k.getName());
         assertEquals(List.of("台北領養狗", "狗", "犬", "送養", "動物之家", "收容", "流浪動物",
@@ -202,8 +202,36 @@ class CommandTest {
     void queryWithoutAnimalGetsDogAndCatAdded() {
         FakeTavily tavily = new FakeTavily();
         new TestTavilyCommand(tavily).execute(new Keyword("領養", 1));
-        assertEquals("領養 狗 貓", tavily.lastQuery);
+        assertEquals("領養 狗 貓 待認養 動物之家", tavily.lastQuery);
         assertEquals("領養 貓", TavilySearchCommand.withAnimalContext("領養 貓"));   // 已經有物種就不加
+    }
+
+    // ---------- 搜尋領養：加入常用領養網站、改寫查詢 ----------
+
+    @Test
+    void adoptionSearchAlsoRanksTrustedAdoptionSites() {
+        FakeTavily tavily = new FakeTavily();
+        Report r = new TestTavilyCommand(tavily).execute(new Keyword("領養", 1), new Keyword("狗", 1));
+        int trusted = SearchKeywordCommand.ADOPTION_SITES.size();
+        assertEquals(TavilySearchCommand.MAX_RESULTS + trusted, r.getRanking().size());
+        assertEquals(TavilySearchCommand.MAX_RESULTS, r.getOriginalOrder().size());   // 原本的順序只放 Tavily 的結果
+        assertTrue(r.getSource().endsWith("＋ " + trusted + " 個常用領養網站"));
+    }
+
+    @Test
+    void nonAdoptionSearchKeepsTavilyResultsAndQueryAsTyped() {
+        FakeTavily tavily = new FakeTavily();
+        Report r = new TestTavilyCommand(tavily).execute(new Keyword("狗", 1), new Keyword("貓", 1));
+        assertEquals("狗 貓", tavily.lastQuery);
+        assertEquals(TavilySearchCommand.MAX_RESULTS, r.getRanking().size());
+    }
+
+    @Test
+    void listingIntentAndHostHelpers() {
+        assertEquals("領養 狗 待認養 動物之家", TavilySearchCommand.withListingIntent("領養 狗", true));
+        assertEquals("狗 收容所 待認養", TavilySearchCommand.withListingIntent("狗 收容所", true));  // 已有的不重複
+        assertEquals("狗 貓", TavilySearchCommand.withListingIntent("狗 貓", false));
+        assertEquals("apatw.org", TavilySearchCommand.host("https://www.APATW.org/adopt?id=1"));
     }
 
     @Test

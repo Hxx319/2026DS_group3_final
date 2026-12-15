@@ -39,7 +39,7 @@ import com.example.boogle.service.HTMLHandler;
 public abstract class AbstractCommand {
 
     /** 同時建樹的網站數上限（執行緒池大小）。 */
-    public static final int POOL_SIZE = 8;
+    public static final int POOL_SIZE = 16;
     /** 一次搜尋建樹的總時限（秒）。HTMLHandler 每頁 10 秒逾時，一個網站最多 6 頁。 */
     public static final int BUILD_TIMEOUT_SEC = 45;
 
@@ -106,7 +106,7 @@ public abstract class AbstractCommand {
         List<String> related = relatedTerms();
 
         // 5. 打包成 Report 回傳
-        return new Report(ranking, related, sourceName(), kws, System.currentTimeMillis() - start, seeds);
+        return new Report(ranking, related, sourceName(), kws, System.currentTimeMillis() - start, originalOrder(seeds));
     }
 
     /**
@@ -211,6 +211,11 @@ public abstract class AbstractCommand {
 
     /** 由子類別決定要排名的網站。 */
     protected abstract List<Seed> collectSeeds(Keyword... keywords);
+
+    /** 對照頁左邊「搜尋引擎原本的順序」；預設就是全部候選網站，Tavily 模式只放 Tavily 的結果。 */
+    protected List<Seed> originalOrder(List<Seed> seeds) {
+        return seeds;
+    }
 
     /** 預設回傳空清單，需要時由子類別覆寫。 */
     protected List<String> relatedTerms() {

@@ -20,16 +20,25 @@ public class SearchKeywordCommand extends AbstractCommand {
      * 新的 3 個在原始 HTML 就有文字內容。台灣防止虐待動物協會的領養小站以貓為主，
      * 刻意保留當對照組：排名應該把它排在狗的領養網站後面。
      */
-    private static final List<Seed> SITES = List.of(
+    /** 5 個領養網站。Tavily 模式搜尋領養時，也會把它們加進候選名單（見 TavilySearchCommand）。 */
+    public static final List<Seed> ADOPTION_SITES = List.of(
             new Seed("臺北市動物保護處（動物之家）", "https://www.tcapo.gov.taipei/"),
             new Seed("中華民國保護動物協會", "https://www.apatw.org/"),
             new Seed("台灣防止虐待動物協會（領養小站）", "https://www.spca.org.tw/help/adopt"),
             new Seed("PACK 台灣認養地圖", "https://packtw.org/find-a-dog"),
-            new Seed("高雄市動物收容", "https://livestock.kcg.gov.tw/Pets/DongwuShourong"),
+            new Seed("高雄市動物收容", "https://livestock.kcg.gov.tw/Pets/DongwuShourong"));
+
+    private static final List<Seed> SITES = concat(ADOPTION_SITES, List.of(
             // 對照組 1：只送養貓。搜「貓」時應該排前面，搜「狗」時應該排後面
             new Seed("台灣認養地圖（貓咪送養）", "https://www.meetpets.org.tw/pets/cat"),
             // 對照組 2：賣幼犬的寵物店，「犬」「寶寶」很多但沒有送養、收容這類領養的詞，應該排在領養網站後面
-            new Seed("天晴寵物殿堂（幼犬買賣）", "https://www.sunny-puppy.com/"));
+            new Seed("天晴寵物殿堂（幼犬買賣）", "https://www.sunny-puppy.com/")));
+
+    private static List<Seed> concat(List<Seed> a, List<Seed> b) {
+        List<Seed> all = new java.util.ArrayList<>(a);
+        all.addAll(b);
+        return List.copyOf(all);
+    }
 
     /** 回傳 SITES。 */
     @Override
