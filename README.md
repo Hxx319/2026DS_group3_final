@@ -53,8 +53,8 @@ Mac 出現 `permission denied: ./mvnw` 時，把 `./mvnw` 換成 `sh ./mvnw` 即
 |---|---|---|
 | `TAVILY_API_KEY` | Tavily 金鑰 | （必填） |
 | `BOOGLE_PASSWORD` | 網站密碼；不設就不需要密碼 | 空 |
-| `BOOGLE_TAVILY_PER_HOUR` | 每個 IP 每小時最多幾次 Tavily 搜尋 | 20 |
-| `BOOGLE_TAVILY_PER_DAY` | 全站每天最多幾次 Tavily 搜尋 | 200 |
+| `BOOGLE_TAVILY_PER_HOUR` | 每個 IP 每小時最多幾次 Tavily 搜尋 | 100 |
+| `BOOGLE_TAVILY_PER_DAY` | 全站每天最多幾次 Tavily 搜尋 | 500 |
 
 注意：免費方案閒置 15 分鐘會睡著，下次打開要等約 1 分鐘，Demo 前先打開一次。部署版會擋住爬蟲去抓內部網路（`BOOGLE_BLOCK_PRIVATE_HOSTS=true`），每頁最多讀 1 MB、只讀網頁和文字。
 
