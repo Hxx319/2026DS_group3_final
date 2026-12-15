@@ -22,6 +22,12 @@ public class Node {
     public static final double CHILD_DISCOUNT = 0.5;
     /** 頁面主要在講「另一種」動物時（例如搜狗卻是貓的送養頁），正分打 2 折。 */
     public static final double OFF_TOPIC_FACTOR = 0.2;
+    /** 認養專區或待認養列表（AdoptionClassifier 第 2 級）的加分。 */
+    public static final double LISTING_BONUS = 30;
+    /** 有個別待認養動物資料（第 3 級）的加分。 */
+    public static final double ANIMAL_BONUS = 60;
+    /** 文章（部落格、懶人包、指南…）的扣分：讓真正能領養的頁面排在介紹文章前面。 */
+    public static final double ARTICLE_PENALTY = -30;
 
     // 網頁名稱，取自網頁標題
     private String name;
@@ -39,6 +45,9 @@ public class Node {
     private List<HTMLHandler.PageImage> images = new ArrayList<>();
     // 本頁提到「別的物種」的次數比「要找的物種」多：例如搜狗時，這頁大多在講貓
     private boolean offTopic;
+    // 本頁的領養等級 0～3（見 AdoptionClassifier），以及是不是文章
+    private int adoptionLevel;
+    private boolean article;
     // 本頁加上子頁的加權總分
     private double sum;
 
@@ -56,6 +65,8 @@ public class Node {
         String body = h.getBody(html);
         for (Keyword k : keywords) k.countIn(body);
         offTopic = isAboutOtherSpecies(body);
+        adoptionLevel = AdoptionClassifier.classify(name, url, body);
+        article = AdoptionClassifier.isArticle(name, url);
         subLinks = h.getSubLink(html, url);
         images = h.getImages(html, url);
     }
@@ -64,6 +75,8 @@ public class Node {
     public double ownScore() {
         double s = 0;
         for (Keyword k : keywords) s += k.getScore();
+        // 待認養列表加分、文章扣分
+        s += adoptionBonus();
         // 只打折正分；負分（例如寵物店被扣的分）照扣
         return (offTopic && s > 0) ? s * OFF_TOPIC_FACTOR : s;
     }
@@ -130,4 +143,13 @@ public class Node {
     public List<HTMLHandler.PageImage> getImages() { return images; }
     public double getSum()             { return sum; }
     public boolean isOffTopic()        { return offTopic; }
+    public int getAdoptionLevel()      { return adoptionLevel; }
+    public boolean isArticle()         { return article; }
+
+    /** 依領養等級與是否為文章的加減分（已算進 ownScore）。 */
+    public double adoptionBonus() {
+        if (adoptionLevel >= 3) return ANIMAL_BONUS;
+        if (adoptionLevel == 2) return LISTING_BONUS;
+        return article ? ARTICLE_PENALTY : 0;
+    }
 }

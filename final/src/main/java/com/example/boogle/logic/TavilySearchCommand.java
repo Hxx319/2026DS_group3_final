@@ -2,8 +2,10 @@ package com.example.boogle.logic;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.StringJoiner;
 
 import com.example.boogle.bo.Keyword;
@@ -30,6 +32,10 @@ public class TavilySearchCommand extends AbstractCommand {
 
     private final TavilySearchService tavily;
     private String query = "";
+    // Tavily 回傳的網站（對照頁的「原本的順序」只放這些）
+    private List<Seed> tavilySeeds = new ArrayList<>();
+    // 這次另外加進候選名單的常用領養網站數
+    private int addedSites;
     // Tavily 失敗的原因；null 代表沒有出錯
     private String error;
 
@@ -39,8 +45,11 @@ public class TavilySearchCommand extends AbstractCommand {
 
     @Override
     protected List<Seed> collectSeeds(Keyword... keywords) {
-        query = withAnimalContext(buildQuery(keywords));
+        boolean adoption = wantsAdoption(keywords);
+        query = withListingIntent(withAnimalContext(buildQuery(keywords)), adoption);
         error = null;
+        tavilySeeds = new ArrayList<>();
+        addedSites = 0;
         List<Seed> seeds = new ArrayList<>();
         if (query.isEmpty()) return seeds;
 
@@ -58,7 +67,38 @@ public class TavilySearchCommand extends AbstractCommand {
             if (seeds.size() >= MAX_RESULTS) break;
             seeds.add(new Seed(e.getValue(), e.getKey()));   // key 是網址，value 是標題
         }
+        tavilySeeds = new ArrayList<>(seeds);
+
+        // 搜尋領養時，把常用的領養網站也加進來一起排名：Tavily 常常只回傳指南文章，
+        // 沒有真正能領養的網站，重新排序也排不出來。同一個網域已在結果裡就不重複加。
+        if (adoption) {
+            Set<String> hosts = new HashSet<>();
+            for (Seed s : seeds) hosts.add(host(s.getUrl()));
+            for (Seed site : SearchKeywordCommand.ADOPTION_SITES) {
+                if (hosts.add(host(site.getUrl()))) {
+                    seeds.add(site);
+                    addedSites++;
+                }
+            }
+        }
         return seeds;
+    }
+
+    @Override
+    protected List<Seed> originalOrder(List<Seed> seeds) {
+        return tavilySeeds;
+    }
+
+    /** 網址的網域（去掉 www.），比對是否同一個網站用。 */
+    static String host(String url) {
+        try {
+            String h = java.net.URI.create(url).getHost();
+            if (h == null) return url;
+            h = h.toLowerCase();
+            return h.startsWith("www.") ? h.substring(4) : h;
+        } catch (IllegalArgumentException e) {
+            return url;
+        }
     }
 
     /** 相關搜尋由 B 的 HTMLHandler 提供；搜尋失敗或出錯時回傳空清單，不影響排名結果。 */
@@ -79,7 +119,8 @@ public class TavilySearchCommand extends AbstractCommand {
         if (error != null) {
             return "Tavily 搜尋「" + query + "」：" + UNAVAILABLE + "（" + error + "）";
         }
-        return "Tavily 搜尋「" + query + "」";
+        String src = "Tavily 搜尋「" + query + "」";
+        return addedSites > 0 ? src + "＋ " + addedSites + " 個常用領養網站" : src;
     }
 
     /** Tavily 是否出錯（給前端或評估程式判斷用）。 */
@@ -94,6 +135,18 @@ public class TavilySearchCommand extends AbstractCommand {
     static String withAnimalContext(String query) {
         if (query.isEmpty() || !Species.mentionedIn(query).isEmpty()) return query;
         return query + " 狗 貓";
+    }
+
+    /**
+     * 搜尋領養時，補上待認養清單才會用的詞，讓 Tavily 多找回收容所和協會的頁面、少找指南文章。
+     * 不是搜尋領養（例如只搜「狗 貓」）就不改。已經有的詞不重複加。
+     */
+    static String withListingIntent(String query, boolean adoption) {
+        if (!adoption || query.isEmpty()) return query;
+        String q = query;
+        if (!q.contains("待認養") && !q.contains("待領養")) q += " 待認養";
+        if (!q.contains("動物之家") && !q.contains("收容所")) q += " 動物之家";
+        return q;
     }
 
     /** 只用正權重的詞組查詢；負權重的詞（例如 販售:-1）只用來扣分，不放進查詢。 */

@@ -133,6 +133,13 @@ public class Tree {
         return best;
     }
 
+    /** 各頁裡最高的領養等級（0～3），給結果頁顯示提示用。 */
+    public int getAdoptionLevel() {
+        int level = 0;
+        for (Node page : toList()) level = Math.max(level, page.getAdoptionLevel());
+        return level;
+    }
+
     /** 結果頁每個網站最多顯示幾張縮圖。 */
     public static final int PREVIEW_IMAGES = 4;
 
