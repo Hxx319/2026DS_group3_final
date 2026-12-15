@@ -65,6 +65,9 @@ Mac 出現 `permission denied: ./mvnw` 時，把 `./mvnw` 換成 `sh ./mvnw` 即
 | 規則 | 說明 | 程式位置 |
 |---|---|---|
 | 補上領養關鍵字 | 搜尋字提到貓就補「貓」，提到狗或犬就補「狗、犬」，都沒提到就三個都補；另外一律補「送養、動物之家、收容、流浪動物」 | `AbstractCommand.withAdoptionKeywords()` |
+| 只顯示領養平台 | 結果頁預設只顯示「可以領養的平台」：首頁不是文章或新聞，而且是常用領養網站、或網站裡找得到認養專區／待認養清單。其他網站藏起來並顯示藏了幾個；勾選「顯示全部網站」可看全部。對照頁不受影響 | `SearchController.adoptionPlatforms()` |
+| 縣市 | 搜尋字有縣市（台中、臺中市…共 20 個，新竹、嘉義的縣市合併）時，加上權重 4 的縣市關鍵字，「台」「臺」都算；動物卡片只列該縣市的動物（看不出縣市的照常列） | `AbstractCommand.withCityKeywords()`、`bo/City.java` |
+| 可以領養的毛孩（動物卡片） | 從搜尋到的每個網站裡找出動物卡片（不需要專用程式），加上農業部動物認領養開放資料，用同一套關鍵字權重計分，取前 12 名顯示在結果頁最上方；點卡片連回原網站。已送出、已認養、助養方案、有標價的不列；同一個來源最多 6 隻 | `bo/AnimalFinder.java`、`bo/AnimalRanker.java`、`service/AdoptOpenData.java` |
 | 品種 | 搜尋字有品種（柴犬、柯基、貴賓、米克斯、英短、橘貓…共 28 種，清單在 `bo/Breed.java`）時，加上品種關鍵字：權重 4（自己寫了權重就照你寫的），別名也算（柴柴、shiba）；「柯基」「英短」也能判斷是在找狗或貓。結果頁會標示每個網站提到幾次，勾選「只看提到品種的網站」可以藏起沒提到的 | `AbstractCommand.withBreedKeywords()`、`Keyword`、`SearchController.visibleRanking()` |
 | 寵物店扣分 | 搜尋字含領養、認養、送養、收養、收容、流浪、動物之家、中途、浪浪時，再補「購買、買賣、出售、販售、價格、寵物店、犬舍」，權重 −2 | 同上 |
 | 使用者優先 | 使用者自己寫了同一個詞（例如 `送養:3`、`價格:0`），以使用者的權重為準 | 同上 |
@@ -75,6 +78,17 @@ Mac 出現 `permission denied: ./mvnw` 時，把 `./mvnw` 換成 `sh ./mvnw` 即
 | 搜尋領養時加入常用領養網站 | Tavily 模式搜尋領養時，把指定網站裡的 5 個領養網站也加進來一起排名；搜尋字提到貓（或狗貓都沒提）時，再加台灣認養地圖的貓咪送養頁（同網域不重複）。對照頁左邊仍只列 Tavily 原本的結果 | `TavilySearchCommand.collectSeeds()` |
 | 搜尋領養時改寫 Tavily 查詢 | 補上「待認養 送養」，讓 Tavily 多找待認養清單、少找指南文章（原本補「動物之家」會找回一堆新聞標籤頁，12/15 改掉） | `TavilySearchCommand.withListingIntent()` |
 | Tavily 查詢補「狗 貓」 | Tavily 模式下，查詢沒提到狗或貓時自動補上，避免只搜「領養」卻找回收養小孩的網頁 | `TavilySearchCommand.withAnimalContext()` |
+
+### 用到的資料結構
+
+| 資料結構 | 用在哪裡 | 程式位置 |
+|---|---|---|
+| 樹（網站樹） | 每個網站建一棵樹：首頁是根、子頁是子節點，用 BFS（佇列）一層一層展開；網站總分是樹上的加總 | `bo/Tree.java`、`bo/Node.java` |
+| 樹（HTML 樹） | 每個網頁用**堆疊**建成一棵 DOM 樹，再用 DFS（後序走訪）算出每個節點底下有幾張圖片，找出動物卡片 | `service/HtmlDom.java`、`bo/AnimalFinder.java` |
+| 雜湊表 | 網站樹記錄走過的網址；動物卡片依「標籤＋class」分組（同一種排版出現 3 次以上才算清單）；每個來源最多幾隻 | `Tree.visited`、`AnimalFinder`、`AnimalRanker` |
+| 排序 | 網站依總分排名 | `bo/BoManager.java` |
+| Heap（優先佇列） | 動物依權重分數取前 12 名 | `bo/AnimalRanker.java` |
+| 佇列 | 網站樹的 BFS | `Tree.buildTree()` |
 
 ### 指定網站（signal `S`）
 

@@ -153,7 +153,7 @@ class CommandTest {
         assertEquals("台北領養狗 待認養 送養", tavily.lastQuery);   // 搜尋領養：補上清單頁才會用的詞
         List<String> names = new ArrayList<>();
         for (Keyword k : r.getKeywords()) names.add(k.getName());
-        assertEquals(List.of("台北領養狗", "狗", "犬", "送養", "動物之家", "收容", "流浪動物",
+        assertEquals(List.of("台北領養狗", "台北", "狗", "犬", "送養", "動物之家", "收容", "流浪動物",
                 "購買", "買賣", "出售", "販售", "價格", "寵物店", "犬舍"), names);
         assertTrue(r.getRanking().get(0).getScore() > 0);              // FakeHtml 的「狗 狗 送養」有算到分
     }
@@ -265,6 +265,22 @@ class CommandTest {
         List<String> names = new ArrayList<>();
         for (Keyword k : AbstractCommand.withAdoptionKeywords(new Keyword("柯基", 1))) names.add(k.getName());
         assertTrue(names.contains("狗") && names.contains("犬") && !names.contains("貓"));
+    }
+
+    // ---------- 縣市 ----------
+
+    @Test
+    void cityWordsBecomeCityKeywords() {
+        assertEquals("台中×4.0", describeCity(List.of(new Keyword("臺中市", 1))));
+        assertEquals("台中×2.0", describeCity(List.of(new Keyword("台中", 2))));
+        assertEquals("台中領養狗×1.0 台中×4.0", describeCity(List.of(new Keyword("台中領養狗", 1))));
+        assertEquals("送養×2.0", describeCity(List.of(new Keyword("送養", 2))));
+    }
+
+    private static String describeCity(List<Keyword> in) {
+        List<String> out = new ArrayList<>();
+        for (Keyword k : AbstractCommand.withCityKeywords(in)) out.add(k.getName() + "×" + k.getWeight());
+        return String.join(" ", out);
     }
 
     @Test

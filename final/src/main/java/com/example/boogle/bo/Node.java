@@ -46,6 +46,8 @@ public class Node {
     private List<String> subLinks = new ArrayList<>();
     // 本頁可能是動物照片的圖片網址（只顯示，不計分）
     private List<HTMLHandler.PageImage> images = new ArrayList<>();
+    // 本頁找到的可以領養的動物（見 AnimalFinder）；文章、沒提到領養的頁面不找
+    private List<Animal> animals = new ArrayList<>();
     // 本頁提到「別的物種」的次數比「要找的物種」多：例如搜狗時，這頁大多在講貓
     private boolean offTopic;
     // 本頁的領養等級 0～3（見 AdoptionClassifier），以及是不是文章
@@ -72,6 +74,14 @@ public class Node {
         article = AdoptionClassifier.isArticle(name, url);
         subLinks = h.getSubLink(html, url);
         images = h.getImages(html, url);
+        // 順便找動物卡片：這時網頁已經在手上，不用再下載或再讀一次
+        if (adoptionLevel >= 1 && !isDiscountedArticle()) {
+            try {
+                animals = AnimalFinder.fromPage(html, url, name, null);
+            } catch (RuntimeException e) {
+                animals = new ArrayList<>();   // 找動物出錯不影響計分
+            }
+        }
     }
 
     /** 本頁各關鍵字分數加總。 */
@@ -146,6 +156,7 @@ public class Node {
     public List<Keyword> getKeywords() { return keywords; }
     public List<String> getSubLinks()  { return subLinks; }
     public List<HTMLHandler.PageImage> getImages() { return images; }
+    public List<Animal> getAnimals()   { return animals; }
     public double getSum()             { return sum; }
     public boolean isOffTopic()        { return offTopic; }
     public int getAdoptionLevel()      { return adoptionLevel; }

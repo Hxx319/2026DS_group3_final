@@ -23,6 +23,11 @@
         <div class="meta">
             來源：<span th:text="${report.source}"></span>
             ｜<span th:text="${#lists.size(ranking)}"></span> 個網站
+            <span th:if="${hiddenNonAdoption > 0}">
+                （已隱藏 <span th:text="${hiddenNonAdoption}"></span> 個文章或非領養網站，
+                <a th:href="@{/search(q=${q}, mode=${mode}, all='1')}">顯示全部</a>）
+            </span>
+            <span th:if="${noPlatform}">（找不到可以確定是領養平台的網站，以下顯示全部結果）</span>
             <span th:if="${hiddenCount > 0}" th:text="'（已隱藏 ' + ${hiddenCount} + ' 個沒提到品種的網站）'"></span>
             <span th:if="${only and #lists.isEmpty(breeds)}">（搜尋字裡沒有品種，顯示全部網站）</span>
             ｜耗時 <span th:text="${#numbers.formatDecimal(report.elapsedMs / 1000.0, 1, 1)}"></span> 秒
@@ -31,6 +36,28 @@
             關鍵字：
             <span th:each="k : ${report.keywords}" class="chip" th:classappend="${k.weight < 0} ? 'neg'"
                   th:text="${k.name} + ' ×' + ${#numbers.formatDecimal(k.weight, 1, 1)}"></span>
+        </div>
+
+        <!-- 可以領養的動物：搜尋到的網站裡的動物清單＋農業部開放資料，依關鍵字權重排名 -->
+        <div th:unless="${#lists.isEmpty(report.animals)}">
+            <h3 style="margin:18px 0 0;">可以領養的毛孩
+                <span class="meta" style="font-weight:normal;">依關鍵字權重排序，前 <span th:text="${#lists.size(report.animals)}"></span> 名</span>
+            </h3>
+            <div class="animals">
+                <a class="animal" th:each="a : ${report.animals}" th:href="${a.link}" target="_blank" rel="noopener">
+                    <img class="photo" th:if="${a.photo != null}" th:src="${a.photo}" alt="" loading="lazy"
+                         referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">
+                    <div class="body">
+                        <div class="name" th:text="${a.name}"></div>
+                        <div class="info" th:text="${a.summary}"></div>
+                        <div class="src" th:text="${a.source}"></div>
+                        <div class="score" th:text="'權重分數 ' + ${#numbers.formatDecimal(a.score, 1, 1)}"></div>
+                    </div>
+                </a>
+            </div>
+            <div class="meta" style="margin-top:-14px;">
+                資料即時取自搜尋到的網站與農業部動物認領養開放資料；是否仍可領養，請以原網站或收容所公告為準。
+            </div>
         </div>
 
         <!-- 例外：查無結果 -->

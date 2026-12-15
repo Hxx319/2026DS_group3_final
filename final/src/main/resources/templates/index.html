@@ -21,6 +21,9 @@
             <label class="only-breed" title="搜尋字有品種（例如柴犬、英短）時有效">
                 <input type="checkbox" name="only" value="breed" th:checked="${only == true}"> 只看提到品種的網站
             </label>
+            <label class="only-breed" title="預設只顯示可以領養的平台；勾選後也會顯示文章、新聞和其他網站">
+                <input type="checkbox" name="all" value="1" th:checked="${showAll == true}"> 顯示全部網站
+            </label>
         </div>
     </form>
 
@@ -29,6 +32,7 @@
         <div>空白分隔多個關鍵字　｜　<code>送養:3</code> 自訂權重　｜　<code>販售:-1</code> 負權重（扣分）</div>
         <div>搜尋字有「貓」就找貓、有「狗」或「犬」就找狗，都沒寫就兩種都找</div>
         <div>搜尋字有領養、送養、流浪這類詞時，寵物店和犬舍會被扣分</div>
+        <div>結果頁預設只顯示可以領養的平台（常用領養網站，或有認養專區、待認養清單的網站）；想看文章和新聞，勾選「顯示全部網站」</div>
         <div>搜尋字有品種（柴犬、柯基、貴賓、米克斯、英短、橘貓…）時，提到該品種的網站會加分，別名也算（柴柴、shiba）</div>
         <div>含空白的詞用引號包起來：<code>"流浪 動物"</code>、<code>「流浪 動物」</code></div>
     </div>
