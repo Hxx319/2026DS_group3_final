@@ -28,9 +28,13 @@ public class SearchKeywordCommand extends AbstractCommand {
             new Seed("PACK 台灣認養地圖", "https://packtw.org/find-a-dog"),
             new Seed("高雄市動物收容", "https://livestock.kcg.gov.tw/Pets/DongwuShourong"));
 
+    /** 專門送養貓的網站。Tavily 模式搜尋貓的領養時，也會加進候選名單。 */
+    public static final List<Seed> CAT_ADOPTION_SITES = List.of(
+            new Seed("台灣認養地圖（貓咪送養）", "https://www.meetpets.org.tw/pets/cat"));
+
     private static final List<Seed> SITES = concat(ADOPTION_SITES, List.of(
             // 對照組 1：只送養貓。搜「貓」時應該排前面，搜「狗」時應該排後面
-            new Seed("台灣認養地圖（貓咪送養）", "https://www.meetpets.org.tw/pets/cat"),
+            CAT_ADOPTION_SITES.get(0),
             // 對照組 2：賣幼犬的寵物店，「犬」「寶寶」很多但沒有送養、收容這類領養的詞，應該排在領養網站後面
             new Seed("天晴寵物殿堂（幼犬買賣）", "https://www.sunny-puppy.com/")));
 
