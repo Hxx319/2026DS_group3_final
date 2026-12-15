@@ -71,6 +71,14 @@ public class Tree {
                 continue;
             }
 
+            // 先同時下載這一層會用到的子頁，再一頁一頁建節點（建節點時直接從快取拿，不用再等）
+            List<String> toFetch = new ArrayList<>();
+            for (String subUrl : current.getSubLinks()) {
+                if (visited.size() + toFetch.size() >= maxPages) break;
+                if (!visited.contains(subUrl) && !toFetch.contains(subUrl)) toFetch.add(subUrl);
+            }
+            h.prefetch(toFetch);
+
             for (String subUrl : current.getSubLinks()) {
                 if (visited.size() >= maxPages) {
                     break;

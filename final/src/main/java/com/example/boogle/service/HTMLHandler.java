@@ -28,10 +28,34 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * B（爬蟲）：下載 HTML、解析文字與站內連結，不執行 JavaScript。
- * 每次搜尋建立一個實體；ConcurrentHashMap 讓平行建樹共用本次下載結果。
+ * 下載結果放在所有搜尋共用的快取（成功保留 10 分鐘、失敗 1 分鐘），
+ * 同一個網頁短時間內不會重複下載；同時有多個執行緒要同一個網址時，只下載一次。
  */
 public class HTMLHandler {
-    public static final int TIMEOUT_SEC = 10;
+    /** 每頁的連線與讀取逾時（秒）。原本 10 秒，12/15 為了縮短搜尋時間改成 5 秒。 */
+    public static final int TIMEOUT_SEC = 5;
+    /** 下載成功的網頁在快取保留多久（毫秒）。 */
+    static final long CACHE_TTL_MS = 10 * 60 * 1000L;
+    /** 下載失敗（空字串）在快取保留多久（毫秒）：短一點，網站恢復後下次搜尋就能重試。 */
+    static final long FAILURE_TTL_MS = 60 * 1000L;
+    /** 快取最多幾個網頁，避免記憶體無限增加。 */
+    static final int CACHE_MAX = 400;
+
+    /** 快取的一筆：下載結果（下載中的話還沒完成）與到期時間。 */
+    private static final class Entry {
+        final java.util.concurrent.CompletableFuture<String> html = new java.util.concurrent.CompletableFuture<>();
+        volatile long expiresAt = Long.MAX_VALUE;   // 下載完成前不會到期
+        boolean expired(long now) { return now > expiresAt; }
+    }
+    private static final ConcurrentHashMap<String, Entry> CACHE = new ConcurrentHashMap<>();
+
+    /** 同時下載子頁用的執行緒（daemon，不會讓程式關不掉）。 */
+    private static final java.util.concurrent.ExecutorService FETCH =
+            java.util.concurrent.Executors.newFixedThreadPool(32, r -> {
+                Thread t = new Thread(r, "boogle-fetch");
+                t.setDaemon(true);
+                return t;
+            });
     private static final Pattern CHARSET = Pattern.compile(
             "(?i)charset\\s*=\\s*[\"']?\\s*([a-zA-Z0-9._:-]+)");
     private static final Pattern META = Pattern.compile("(?is)<meta\\b[^>]*>");
@@ -41,21 +65,72 @@ public class HTMLHandler {
             "(?i).*\\.(?:png|jpe?g|gif|webp|svg|ico|bmp|avif|pdf|zip|rar|7z|gz|"
                     + "mp[34]|wav|ogg|webm|mov|avi|css|js|woff2?|ttf|eot|docx?|xlsx?|pptx?)$");
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private final ConcurrentHashMap<String, String> cache = new ConcurrentHashMap<>();
     private final HttpClient client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(TIMEOUT_SEC))
             .followRedirects(HttpClient.Redirect.NORMAL).build();
 
-    /** 相同 URL 只下載一次；失敗亦快取空字串，避免反覆等待逾時。 */
+    /** 相同 URL 在快取有效期間只下載一次；失敗也快取 1 分鐘，避免同一次搜尋反覆等待逾時。 */
     public String getHTML(String url) {
         if (url == null || url.isBlank()) return "";
+        final String key;
         try {
             URI uri = withoutFragment(URI.create(url.strip()).normalize());
             if (!isHttp(uri) || uri.getHost() == null || uri.getUserInfo() != null) return "";
-            return cache.computeIfAbsent(uri.toString(), this::download);
+            key = uri.toString();
         } catch (IllegalArgumentException e) {
             return "";
         }
+        long now = System.currentTimeMillis();
+        Entry mine = new Entry();
+        Entry entry = CACHE.compute(key, (k, old) -> (old != null && !old.expired(now)) ? old : mine);
+        if (entry == mine) {
+            // 由這個執行緒負責下載；其他要同一網址的執行緒等它的結果
+            String html = "";
+            try {
+                html = download(key);
+            } finally {
+                mine.expiresAt = System.currentTimeMillis() + (html.isEmpty() ? FAILURE_TTL_MS : CACHE_TTL_MS);
+                mine.html.complete(html);
+                trimCache();
+            }
+            return html;
+        }
+        try {
+            return entry.html.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return "";
+        } catch (java.util.concurrent.ExecutionException e) {
+            return "";
+        }
+    }
+
+    /**
+     * 同時下載多個網址並放進快取（例如一個網站的子頁），之後 getHTML 直接從快取拿。
+     * 等全部下載完才回傳；每個網址本身最多等 TIMEOUT_SEC 秒。
+     */
+    public void prefetch(java.util.Collection<String> urls) {
+        if (urls == null || urls.size() < 2) return;   // 只有一頁就不用另外開執行緒
+        List<java.util.concurrent.Future<String>> jobs = new ArrayList<>();
+        for (String u : urls) jobs.add(FETCH.submit(() -> getHTML(u)));
+        for (java.util.concurrent.Future<String> job : jobs) {
+            try {
+                job.get();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (java.util.concurrent.ExecutionException e) {
+                // 單一網址出錯不影響其他網址；之後 getHTML 會再處理
+            }
+        }
+    }
+
+    /** 快取太大時，先清掉到期的；還是太大就全部清空。 */
+    private static void trimCache() {
+        if (CACHE.size() <= CACHE_MAX) return;
+        long now = System.currentTimeMillis();
+        CACHE.values().removeIf(e -> e.expired(now));
+        if (CACHE.size() > CACHE_MAX) CACHE.clear();
     }
 
     private String download(String url) {

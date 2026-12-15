@@ -32,7 +32,7 @@
 |---|---|:-:|---|
 | 檢查自己的程式 | `./mvnw test` | 否 | 不連網，後端組員主要用這個 |
 | 看畫面 | `./mvnw spring-boot:run -Dspring-boot.run.profiles=mock` | 否 | 回傳 `MockFacade` 裡寫死的三個假網站；後端的程式完全不會被執行 |
-| 真實搜尋 | `./mvnw spring-boot:run` | 是 | 實際抓網頁，一次可能要等數十秒 |
+| 真實搜尋 | `./mvnw spring-boot:run` | 是 | 實際抓網頁，第一次通常 10～25 秒；10 分鐘內再搜同樣的網站會快很多（共用快取） |
 | 收集評估資料 | `./mvnw spring-boot:run -Dspring-boot.run.profiles=eval` | 是 | 跑 `eval/queries.csv` 的 10 個查詢，不開網頁；步驟見 `eval/README.md` |
 
 網站啟動後打開 http://localhost:8080 。
