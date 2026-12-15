@@ -198,6 +198,10 @@ public class SearchController {
         boolean guide = report.getKeywords() != null
                 && com.example.boogle.bo.AdoptionClassifier.wantsGuide(report.getKeywords());
         model.addAttribute("guide", guide);
+        // 搜尋領養卻沒有毛孩卡片時，結果頁提示可以去哪裡查
+        model.addAttribute("noAnimals", report.getAnimals().isEmpty() && report.getKeywords() != null
+                && report.getKeywords().stream().anyMatch(k -> k.getWeight() > 0
+                        && k.getName().matches(".*(領養|認養|送養|收養|流浪|中途).*")));
         List<Tree> platforms = adoptionPlatforms(all, showAll, guide);
         boolean noPlatform = platforms.isEmpty() && !all.isEmpty();
         if (noPlatform) platforms = all;                 // 一個都找不到：改成全部顯示，並在畫面上說明

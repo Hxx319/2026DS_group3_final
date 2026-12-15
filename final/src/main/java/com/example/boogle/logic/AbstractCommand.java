@@ -105,7 +105,7 @@ public abstract class AbstractCommand {
 
         // 搜尋領養時，同時查農業部開放資料（公立收容所的待認養動物）
         java.util.concurrent.CompletableFuture<List<Animal>> openDataJob = includeOpenData(keywords)
-                ? java.util.concurrent.CompletableFuture.supplyAsync(() -> AdoptOpenData.fetch(html, Species.wantedBy(kws)))
+                ? java.util.concurrent.CompletableFuture.supplyAsync(() -> AdoptOpenData.fetch(html, Species.wantedBy(kws), wantedCity(kws)))
                 : java.util.concurrent.CompletableFuture.completedFuture(new ArrayList<>());
 
         // 4.（提前開始）相關搜尋和建樹同時進行，不用等全部網站建完
@@ -140,6 +140,14 @@ public abstract class AbstractCommand {
         // 5. 打包成 Report 回傳
         return new Report(ranking, related, sourceName(), kws, System.currentTimeMillis() - start,
                 originalOrder(seeds), topAnimals);
+    }
+
+    /** 搜尋字裡的縣市（例如「桃園領養狗」的桃園）；沒有就回傳 null。 */
+    static String wantedCity(List<Keyword> kws) {
+        for (Keyword k : kws) {
+            if (k.isCity() && k.getWeight() > 0) return k.getName();
+        }
+        return null;
     }
 
     /** 是否查開放資料；預設在搜尋領養時查。 */
