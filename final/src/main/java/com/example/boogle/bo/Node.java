@@ -26,8 +26,11 @@ public class Node {
     public static final double LISTING_BONUS = 30;
     /** 有個別待認養動物資料（第 3 級）的加分。 */
     public static final double ANIMAL_BONUS = 60;
-    /** 文章（部落格、懶人包、指南…）的扣分：讓真正能領養的頁面排在介紹文章前面。 */
-    public static final double ARTICLE_PENALTY = -30;
+    /**
+     * 文章（部落格、懶人包、指南、新聞、新聞網站的標籤頁…）的關鍵字分數只算 4 成。
+     * 原本是固定扣 30 分，但新聞標籤頁一頁就能拿到上百分，扣 30 分壓不下來，所以改成打折。
+     */
+    public static final double ARTICLE_FACTOR = 0.4;
 
     // 網頁名稱，取自網頁標題
     private String name;
@@ -75,7 +78,9 @@ public class Node {
     public double ownScore() {
         double s = 0;
         for (Keyword k : keywords) s += k.getScore();
-        // 待認養列表加分、文章扣分
+        // 文章的關鍵字分數打 4 折（扣分照扣）
+        if (isDiscountedArticle() && s > 0) s *= ARTICLE_FACTOR;
+        // 待認養列表加分
         s += adoptionBonus();
         // 只打折正分；負分（例如寵物店被扣的分）照扣
         return (offTopic && s > 0) ? s * OFF_TOPIC_FACTOR : s;
@@ -146,10 +151,15 @@ public class Node {
     public int getAdoptionLevel()      { return adoptionLevel; }
     public boolean isArticle()         { return article; }
 
-    /** 依領養等級與是否為文章的加減分（已算進 ownScore）。 */
+    /** 依領養等級的加分（已算進 ownScore）。 */
     public double adoptionBonus() {
         if (adoptionLevel >= 3) return ANIMAL_BONUS;
         if (adoptionLevel == 2) return LISTING_BONUS;
-        return article ? ARTICLE_PENALTY : 0;
+        return 0;
+    }
+
+    /** 是文章、而且不是待認養清單：關鍵字分數要打折。 */
+    public boolean isDiscountedArticle() {
+        return article && adoptionLevel < 2;
     }
 }

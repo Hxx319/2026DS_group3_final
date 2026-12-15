@@ -73,7 +73,7 @@ class TreeTest {
         Tree article = new Tree("站", "http://s/blog/1", KWS);
         article.buildTree(h);
         assertTrue(article.getRoot().isArticle());
-        assertEquals(2 + Node.ARTICLE_PENALTY, article.getScore(), 1e-9); // 文章扣 30
+        assertEquals(2 * Node.ARTICLE_FACTOR, article.getScore(), 1e-9);  // 文章打 4 折
     }
 
     @Test
