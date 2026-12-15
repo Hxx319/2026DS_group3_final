@@ -246,6 +246,27 @@ class CommandTest {
         assertEquals("apatw.org", TavilySearchCommand.host("https://www.APATW.org/adopt?id=1"));
     }
 
+    // ---------- 品種 ----------
+
+    private static String describe(List<Keyword> kws) {
+        List<String> out = new ArrayList<>();
+        for (Keyword k : kws) out.add(k.getName() + "×" + k.getWeight() + (k.isBreed() ? "(品種)" : ""));
+        return String.join(" ", out);
+    }
+
+    @Test
+    void breedWordsBecomeBreedKeywords() {
+        assertEquals("柴犬×4.0(品種)", describe(AbstractCommand.withBreedKeywords(new Keyword("柴柴", 1))));
+        assertEquals("柴犬×2.0(品種)", describe(AbstractCommand.withBreedKeywords(new Keyword("柴犬", 2))));
+        assertEquals("柴犬領養×1.0 柴犬×4.0(品種)",
+                describe(AbstractCommand.withBreedKeywords(new Keyword("柴犬領養", 1))));
+        assertEquals("柴犬×-1.0", describe(AbstractCommand.withBreedKeywords(new Keyword("柴犬", -1))));
+        // 柯基沒有「狗」字，但會補上狗的詞
+        List<String> names = new ArrayList<>();
+        for (Keyword k : AbstractCommand.withAdoptionKeywords(new Keyword("柯基", 1))) names.add(k.getName());
+        assertTrue(names.contains("狗") && names.contains("犬") && !names.contains("貓"));
+    }
+
     @Test
     void phraseAndNegativeKeywordsInQuery() {
         assertEquals("流浪 動物 送養",

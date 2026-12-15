@@ -30,6 +30,9 @@
         .thumbs { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 2px; }
         .thumbs img { width:96px; height:96px; object-fit:cover; border-radius:8px;
                       background:#f1f3f4; display:block; }
+        .only-breed { font-size: 13px; color: #555; white-space: nowrap; }
+        .breed-hit { color: #0b8043; }
+        .breed-miss { color: #999; }
         details { font-size: 13px; color: #444; margin-top: 6px; }
         details summary { cursor: pointer; color: var(--gray); }
         details .page { margin: 4px 0 4px 8px; }
@@ -59,6 +62,9 @@
         <option value="T" th:selected="${mode == 'T'}">Tavily 搜尋</option>
     </select>
     <button type="submit">搜尋</button>
+    <label class="only-breed" title="搜尋字有品種（例如柴犬、英短）時有效">
+        <input type="checkbox" name="only" value="breed" th:checked="${only == true}"> 只看提到品種的網站
+    </label>
 </form>
 
 <!-- 載入中遮罩：送出表單或點相關搜尋時顯示，讓使用者知道沒有當機 -->

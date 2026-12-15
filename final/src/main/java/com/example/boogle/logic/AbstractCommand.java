@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.example.boogle.bo.BoManager;
+import com.example.boogle.bo.Breed;
 import com.example.boogle.bo.Keyword;
 import com.example.boogle.bo.Species;
 import com.example.boogle.bo.Tree;
@@ -130,9 +131,9 @@ public abstract class AbstractCommand {
      * 使用者自己寫了同名的詞（例如 送養:3、價格:0）時，以使用者的權重為準。
      */
     static List<Keyword> withAdoptionKeywords(Keyword... keywords) {
-        List<Keyword> result = new ArrayList<>(Arrays.asList(keywords));
+        List<Keyword> result = withBreedKeywords(keywords);
         Set<String> names = new HashSet<>();
-        for (Keyword k : keywords) names.add(k.getName());
+        for (Keyword k : result) names.add(k.getName());
         for (String name : adoptionKeywordsFor(Species.wantedBy(result))) {
             if (names.add(name)) {
                 result.add(new Keyword(name, Keyword.DEFAULT_WEIGHTS.getOrDefault(name, 1.0)));
@@ -141,6 +142,32 @@ public abstract class AbstractCommand {
         if (wantsAdoption(keywords)) {
             for (String name : COMMERCE_KEYWORDS) {
                 if (names.add(name)) result.add(new Keyword(name, COMMERCE_WEIGHT));
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 搜尋字裡的品種換成品種關鍵字（含別名，例如「柴柴」→「柴犬」，網頁寫「柴柴」「shiba」都算）：
+     *  - 搜尋字剛好是品種名稱或別名：換成品種關鍵字；沒寫權重（權重 1）就用 Keyword.BREED_WEIGHT
+     *  - 搜尋字含品種但還有其他字（例如「柴犬領養」）：保留原本的字，另外加一個品種關鍵字
+     * 負權重的詞（例如 柴犬:-1）不處理，照原樣扣分。
+     */
+    static List<Keyword> withBreedKeywords(Keyword... keywords) {
+        List<Keyword> result = new ArrayList<>();
+        Set<String> breeds = new HashSet<>();
+        for (Keyword k : keywords) {
+            Breed b = k.getWeight() > 0 ? Breed.find(k.getName()) : null;
+            if (b == null) {
+                result.add(k);
+                continue;
+            }
+            if (b.isNamedBy(k.getName())) {
+                double w = k.getWeight() == 1.0 ? Keyword.BREED_WEIGHT : k.getWeight();
+                if (breeds.add(b.getName())) result.add(Keyword.breed(b, w));
+            } else {
+                result.add(k);
+                if (breeds.add(b.getName())) result.add(Keyword.breed(b, Keyword.BREED_WEIGHT));
             }
         }
         return result;

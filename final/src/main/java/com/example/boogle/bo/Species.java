@@ -55,7 +55,10 @@ public enum Species {
     public static Set<Species> wantedBy(List<Keyword> keywords) {
         Set<Species> wanted = EnumSet.noneOf(Species.class);
         for (Keyword k : keywords) {
-            if (k.getWeight() > 0) wanted.addAll(mentionedIn(k.getName()));
+            if (k.getWeight() <= 0) continue;
+            wanted.addAll(mentionedIn(k.getName()));
+            Breed breed = Breed.find(k.getName());          // 「柯基」「英短」沒有狗、貓字，但也知道在找哪一種
+            if (breed != null) wanted.add(breed.getSpecies());
         }
         return wanted.isEmpty() ? EnumSet.allOf(Species.class) : wanted;
     }
