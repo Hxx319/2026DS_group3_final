@@ -157,7 +157,14 @@ class HTMLHandlerTest {
             assertEquals("", h.getHTML("file:///etc/hosts"));
             assertEquals("", h.getHTML(null));
             assertEquals("<title>認養狗</title>", new HTMLHandler().getHTML(base + "/cached"));
-            assertEquals(2, requests.get(), "不同搜尋不共用快取");
+            assertEquals(1, requests.get(), "不同搜尋共用快取：10 分鐘內不重複下載");
+
+            // prefetch：同時下載，之後 getHTML 直接從快取拿
+            int before = requests.get();
+            h.prefetch(List.of(base + "/cached?a=1", base + "/cached?a=2", base + "/cached?a=3"));
+            assertEquals(before + 3, requests.get());
+            assertEquals("<title>認養狗</title>", h.getHTML(base + "/cached?a=2"));
+            assertEquals(before + 3, requests.get(), "prefetch 過的網址不再下載");
         } finally {
             server.stop(0);
         }

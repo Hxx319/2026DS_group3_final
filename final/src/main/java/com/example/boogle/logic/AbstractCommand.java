@@ -40,8 +40,11 @@ public abstract class AbstractCommand {
 
     /** 同時建樹的網站數上限（執行緒池大小）。 */
     public static final int POOL_SIZE = 16;
-    /** 一次搜尋建樹的總時限（秒）。HTMLHandler 每頁 10 秒逾時，一個網站最多 6 頁。 */
-    public static final int BUILD_TIMEOUT_SEC = 45;
+    /**
+     * 一次搜尋建樹的總時限（秒）。原本 45 秒，12/15 改成 25 秒：
+     * HTMLHandler 每頁 5 秒逾時，子頁同時下載，一個網站正常情況下 10 秒內就能建完。
+     */
+    public static final int BUILD_TIMEOUT_SEC = 25;
 
     /**
      * 全程式共用一個執行緒池，不必每次搜尋都重新建立執行緒。
@@ -95,6 +98,10 @@ public abstract class AbstractCommand {
         // 1. 取得要排名的網站（由子類別實作）
         List<Seed> seeds = collectSeeds(keywords);
 
+        // 4.（提前開始）相關搜尋和建樹同時進行，不用等全部網站建完
+        java.util.concurrent.CompletableFuture<List<String>> relatedJob =
+                java.util.concurrent.CompletableFuture.supplyAsync(this::relatedTerms);
+
         // 2. 每個網站建一棵 Tree（平行），呼叫 buildTree() 後放入 BoManager
         boManager.clear();
         buildTreesInParallel(seeds, kws);
@@ -102,8 +109,13 @@ public abstract class AbstractCommand {
         // 3. BoManager.getBo()：依總分排名
         List<Tree> ranking = boManager.getBo();
 
-        // 4. 取得相關搜尋（預設為空）
-        List<String> related = relatedTerms();
+        // 4. 取得相關搜尋（預設為空）；出錯就當作沒有
+        List<String> related;
+        try {
+            related = relatedJob.join();
+        } catch (RuntimeException e) {
+            related = Collections.emptyList();
+        }
 
         // 5. 打包成 Report 回傳
         return new Report(ranking, related, sourceName(), kws, System.currentTimeMillis() - start, originalOrder(seeds));

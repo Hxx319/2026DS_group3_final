@@ -64,7 +64,7 @@ public class TavilySearchService {
     public TavilySearchService() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(5));
-        factory.setReadTimeout(Duration.ofSeconds(20));
+        factory.setReadTimeout(Duration.ofSeconds(12));   // 原本 20 秒；Tavily 通常 1～3 秒就回應
         this.restTemplate = new RestTemplate(factory);
     }
 
