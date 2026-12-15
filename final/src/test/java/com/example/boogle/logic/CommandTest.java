@@ -219,6 +219,18 @@ class CommandTest {
     }
 
     @Test
+    void catAdoptionSearchAlsoAddsCatAdoptionSites() {
+        int dogAndBoth = SearchKeywordCommand.ADOPTION_SITES.size();
+        int cat = SearchKeywordCommand.CAT_ADOPTION_SITES.size();
+        assertEquals(dogAndBoth, TavilySearchCommand.trustedSites(new Keyword("領養狗", 1)).size());
+        assertEquals(dogAndBoth + cat, TavilySearchCommand.trustedSites(new Keyword("領養貓", 1)).size());
+        assertEquals(dogAndBoth + cat, TavilySearchCommand.trustedSites(new Keyword("領養", 1)).size()); // 狗貓都找
+
+        Report r = new TestTavilyCommand(new FakeTavily()).execute(new Keyword("領養", 1), new Keyword("貓", 1));
+        assertEquals(TavilySearchCommand.MAX_RESULTS + dogAndBoth + cat, r.getRanking().size());
+    }
+
+    @Test
     void nonAdoptionSearchKeepsTavilyResultsAndQueryAsTyped() {
         FakeTavily tavily = new FakeTavily();
         Report r = new TestTavilyCommand(tavily).execute(new Keyword("狗", 1), new Keyword("貓", 1));

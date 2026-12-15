@@ -52,7 +52,7 @@ Mac 出現 `permission denied: ./mvnw` 時，把 `./mvnw` 換成 `sh ./mvnw` 即
 | 子頁打五折、有上限 | 網站總分 = 首頁分數 + 0.5 × 子頁分數，但子頁加的分不超過首頁分數；首頁 0 分或負分時子頁加不了分 | `Node.calculateSum()` |
 | 別種動物打 2 折 | 只找狗（或只找貓）時，提到另一種動物比較多的頁面，正分乘以 0.2；明細會用紅字標示 | `Node.ownScore()` |
 | 待認養清單加分、文章扣分 | 依頁面內容判斷領養等級：認養專區或列表 +30，有個別待認養動物資料（性別、年齡、編號、認養申請…）+60；部落格、懶人包、指南、須知這類文章 −30。只是規則判斷，不保證動物現在還能領養 | `bo/AdoptionClassifier.java`、`Node.adoptionBonus()` |
-| 搜尋領養時加入常用領養網站 | Tavily 模式搜尋領養時，把指定網站裡的 5 個領養網站也加進來一起排名（同網域不重複）；對照頁左邊仍只列 Tavily 原本的結果 | `TavilySearchCommand.collectSeeds()` |
+| 搜尋領養時加入常用領養網站 | Tavily 模式搜尋領養時，把指定網站裡的 5 個領養網站也加進來一起排名；搜尋字提到貓（或狗貓都沒提）時，再加台灣認養地圖的貓咪送養頁（同網域不重複）。對照頁左邊仍只列 Tavily 原本的結果 | `TavilySearchCommand.collectSeeds()` |
 | 搜尋領養時改寫 Tavily 查詢 | 補上「待認養 動物之家」，讓 Tavily 多找收容所和協會、少找指南文章 | `TavilySearchCommand.withListingIntent()` |
 | Tavily 查詢補「狗 貓」 | Tavily 模式下，查詢沒提到狗或貓時自動補上，避免只搜「領養」卻找回收養小孩的網頁 | `TavilySearchCommand.withAnimalContext()` |
 
