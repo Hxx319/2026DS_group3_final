@@ -152,6 +152,19 @@ public class Tree {
         return total;
     }
 
+    /** 各頁找到的動物，來源標成這個網站的名稱。首頁是文章或新聞的網站不算。 */
+    public List<Animal> getAnimals() {
+        List<Animal> all = new ArrayList<>();
+        if (root.isDiscountedArticle()) return all;
+        for (Node page : toList()) {
+            for (Animal a : page.getAnimals()) {
+                a.setSource(name);
+                all.add(a);
+            }
+        }
+        return all;
+    }
+
     /** 各頁裡最高的領養等級（0～3），給結果頁顯示提示用。 */
     public int getAdoptionLevel() {
         int level = 0;

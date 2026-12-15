@@ -48,6 +48,18 @@ class SearchControllerTest {
     }
 
     @Test
+    void onlyAdoptionPlatformsAreShownByDefault() {
+        List<Keyword> kws = List.of(new Keyword("送養", 2));
+        Tree article = site("http://a/blog/送養", kws);                                  // 文章
+        Tree trusted = site("https://packtw.org/find-a-dog", kws);                       // 常用領養網站
+        Tree listing = site("http://c/待認養動物 性別 年齡 毛色 品種 體型 認養申請", kws); // 待認養清單
+        Tree plain = site("http://d/送養", kws);                                         // 看不出是平台
+        List<Tree> all = List.of(article, trusted, listing, plain);
+        assertEquals(List.of(trusted, listing), SearchController.adoptionPlatforms(all, false));
+        assertEquals(all, SearchController.adoptionPlatforms(all, true));             // 顯示全部
+    }
+
+    @Test
     void quotedPhraseIsOneKeyword() {
         Keyword[] ks = c.parseInput("\"流浪 動物\" 狗");
         assertEquals(2, ks.length);

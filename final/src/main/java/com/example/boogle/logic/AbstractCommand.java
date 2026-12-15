@@ -16,7 +16,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.example.boogle.bo.BoManager;
+import com.example.boogle.bo.Animal;
+import com.example.boogle.bo.AnimalRanker;
 import com.example.boogle.bo.Breed;
+import com.example.boogle.bo.City;
+import com.example.boogle.service.AdoptOpenData;
 import com.example.boogle.bo.Keyword;
 import com.example.boogle.bo.Species;
 import com.example.boogle.bo.Tree;
@@ -99,6 +103,11 @@ public abstract class AbstractCommand {
         // 1. 取得要排名的網站（由子類別實作）
         List<Seed> seeds = collectSeeds(keywords);
 
+        // 搜尋領養時，同時查農業部開放資料（公立收容所的待認養動物）
+        java.util.concurrent.CompletableFuture<List<Animal>> openDataJob = includeOpenData(keywords)
+                ? java.util.concurrent.CompletableFuture.supplyAsync(() -> AdoptOpenData.fetch(html, Species.wantedBy(kws)))
+                : java.util.concurrent.CompletableFuture.completedFuture(new ArrayList<>());
+
         // 4.（提前開始）相關搜尋和建樹同時進行，不用等全部網站建完
         java.util.concurrent.CompletableFuture<List<String>> relatedJob =
                 java.util.concurrent.CompletableFuture.supplyAsync(this::relatedTerms);
@@ -118,9 +127,26 @@ public abstract class AbstractCommand {
             related = Collections.emptyList();
         }
 
+        // 3.5 找出可以領養的動物：搜尋到的網站裡的動物清單＋開放資料，用同一套權重排名取前幾名
+        List<Animal> animals = new ArrayList<>();
+        for (Tree t : ranking) animals.addAll(t.getAnimals());   // 建樹時各頁已經找好
+        try {
+            animals.addAll(openDataJob.join());
+        } catch (RuntimeException e) {
+            System.err.println("[開放資料失敗] " + e.getMessage());
+        }
+        List<Animal> topAnimals = AnimalRanker.rank(animals, kws, AnimalRanker.TOP_K);
+
         // 5. 打包成 Report 回傳
-        return new Report(ranking, related, sourceName(), kws, System.currentTimeMillis() - start, originalOrder(seeds));
+        return new Report(ranking, related, sourceName(), kws, System.currentTimeMillis() - start,
+                originalOrder(seeds), topAnimals);
     }
+
+    /** 是否查開放資料；預設在搜尋領養時查。 */
+    protected boolean includeOpenData(Keyword... keywords) {
+        return wantsAdoption(keywords);
+    }
+
 
     /**
      * 計分用的關鍵字 = 使用者打的字 + 還沒出現的領養關鍵字。
@@ -131,7 +157,7 @@ public abstract class AbstractCommand {
      * 使用者自己寫了同名的詞（例如 送養:3、價格:0）時，以使用者的權重為準。
      */
     static List<Keyword> withAdoptionKeywords(Keyword... keywords) {
-        List<Keyword> result = withBreedKeywords(keywords);
+        List<Keyword> result = withCityKeywords(withBreedKeywords(keywords));
         Set<String> names = new HashSet<>();
         for (Keyword k : result) names.add(k.getName());
         for (String name : adoptionKeywordsFor(Species.wantedBy(result))) {
@@ -168,6 +194,30 @@ public abstract class AbstractCommand {
             } else {
                 result.add(k);
                 if (breeds.add(b.getName())) result.add(Keyword.breed(b, Keyword.BREED_WEIGHT));
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 搜尋字裡的縣市換成縣市關鍵字（「台中」「臺中市」都算同一個），做法跟品種一樣：
+     * 剛好是縣市名稱就換掉（沒寫權重就用 Keyword.CITY_WEIGHT）；含縣市但還有別的字就另外加一個。
+     */
+    static List<Keyword> withCityKeywords(List<Keyword> keywords) {
+        List<Keyword> result = new ArrayList<>();
+        Set<String> cities = new HashSet<>();
+        for (Keyword k : keywords) {
+            City c = k.getWeight() > 0 && !k.isBreed() ? City.find(k.getName()) : null;
+            if (c == null) {
+                result.add(k);
+                continue;
+            }
+            if (c.isNamedBy(k.getName())) {
+                double w = k.getWeight() == 1.0 ? Keyword.CITY_WEIGHT : k.getWeight();
+                if (cities.add(c.getName())) result.add(Keyword.city(c, w));
+            } else {
+                result.add(k);
+                if (cities.add(c.getName())) result.add(Keyword.city(c, Keyword.CITY_WEIGHT));
             }
         }
         return result;

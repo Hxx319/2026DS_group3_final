@@ -30,8 +30,16 @@ public class Keyword {
     private final double weight;
     // 在單一網頁中出現的次數
     private int count;
-    // 品種關鍵字的所有別名（含 name）；一般關鍵字為空清單
+    // 品種、縣市關鍵字的所有別名（含 name）；一般關鍵字為空清單
     private final List<String> aliases;
+    // 一般、品種、縣市
+    private final Kind kind;
+
+    /** 關鍵字的種類：品種和縣市是程式從搜尋字辨識出來的，結果頁會特別標示。 */
+    public enum Kind { PLAIN, BREED, CITY }
+
+    /** 搜尋字是縣市、而且沒有自己寫權重時，縣市關鍵字的權重。 */
+    public static final double CITY_WEIGHT = 4.0;
 
     /** 搜尋字是品種、而且沒有自己寫權重時，品種關鍵字的權重。 */
     public static final double BREED_WEIGHT = 4.0;
@@ -42,14 +50,24 @@ public class Keyword {
 
     /** 品種關鍵字：網頁裡出現任何一個別名都算一次（例如「柴犬」「柴柴」「shiba」）。 */
     public Keyword(String name, double weight, List<String> aliases) {
+        this(name, weight, aliases, aliases == null || aliases.isEmpty() ? Kind.PLAIN : Kind.BREED);
+    }
+
+    public Keyword(String name, double weight, List<String> aliases, Kind kind) {
         this.name = name;
         this.weight = weight;
         this.aliases = aliases == null ? List.of() : List.copyOf(aliases);
+        this.kind = kind == null ? Kind.PLAIN : kind;
     }
 
     /** 品種關鍵字（畫面上會標示各網站提到幾次）。 */
     public static Keyword breed(Breed b, double weight) {
-        return new Keyword(b.getName(), weight, b.getAliases());
+        return new Keyword(b.getName(), weight, b.getAliases(), Kind.BREED);
+    }
+
+    /** 縣市關鍵字：「台中」「臺中」都算。 */
+    public static Keyword city(City c, double weight) {
+        return new Keyword(c.getName(), weight, c.getAliases(), Kind.CITY);
     }
 
     /** 把「送養:2」轉成 Keyword，沒寫權重時套用 DEFAULT_WEIGHTS。 */
@@ -128,7 +146,7 @@ public class Keyword {
 
     /** 複製一份同名、同權重、次數歸零的 Keyword，讓每個 Node 各自計數。 */
     public Keyword copy() {
-        return new Keyword(name, weight, aliases);
+        return new Keyword(name, weight, aliases, kind);
     }
 
     /** 每個別名各算一次再相加；英文別名要是完整的字（避免 "persian" 以外的字被誤算）。 */
@@ -152,7 +170,9 @@ public class Keyword {
     public String getName()   { return name; }
     public double getWeight() { return weight; }
     public int getCount()     { return count; }
-    public boolean isBreed()  { return !aliases.isEmpty(); }
+    public boolean isBreed()  { return kind == Kind.BREED; }
+    public boolean isCity()   { return kind == Kind.CITY; }
+    public Kind getKind()     { return kind; }
     public List<String> getAliases() { return aliases; }
 
     @Override

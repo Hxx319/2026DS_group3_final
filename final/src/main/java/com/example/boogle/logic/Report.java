@@ -2,6 +2,7 @@ package com.example.boogle.logic;
 
 import java.util.List;
 
+import com.example.boogle.bo.Animal;
 import com.example.boogle.bo.Keyword;
 import com.example.boogle.bo.Tree;
 
@@ -24,9 +25,17 @@ public class Report {
     private final long elapsedMs;
     // 搜尋引擎（或指定網站）原本的順序，給對照頁和 Precision@5 用
     private final List<Seed> originalOrder;
+    // 可以領養的動物（依權重排好的前幾名），結果頁最上方的卡片
+    private final List<Animal> animals;
 
     public Report(List<Tree> ranking, List<String> relatedTerms, String source,
                   List<Keyword> keywords, long elapsedMs, List<Seed> originalOrder) {
+        this(ranking, relatedTerms, source, keywords, elapsedMs, originalOrder, List.of());
+    }
+
+    public Report(List<Tree> ranking, List<String> relatedTerms, String source,
+                  List<Keyword> keywords, long elapsedMs, List<Seed> originalOrder, List<Animal> animals) {
+        this.animals = animals == null ? List.of() : animals;
         this.ranking = ranking;
         this.relatedTerms = relatedTerms;
         this.source = source;
@@ -36,6 +45,7 @@ public class Report {
     }
 
     public List<Tree> getRanking()        { return ranking; }
+    public List<Animal> getAnimals()      { return animals; }
     public List<String> getRelatedTerms() { return relatedTerms; }
     public String getSource()             { return source; }
     public List<Keyword> getKeywords()    { return keywords; }

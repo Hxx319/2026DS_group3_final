@@ -48,12 +48,15 @@ public class SearchController {
     public String search(@RequestParam(defaultValue = "") String q,
                          @RequestParam(defaultValue = Facade.SIGNAL_SITES) String mode,
                          @RequestParam(required = false) String only,
+                         @RequestParam(required = false) String all,
                          HttpSession session,
                          Model model) {
         boolean onlyBreed = "breed".equals(only);
+        boolean showAll = "1".equals(all);
         model.addAttribute("q", q);
         model.addAttribute("mode", mode);
         model.addAttribute("only", onlyBreed);
+        model.addAttribute("showAll", showAll);
         if (q.isBlank()) {
             model.addAttribute("error", "請先輸入關鍵字，再按搜尋。");
             return "index";
@@ -66,7 +69,7 @@ public class SearchController {
         try {
             Report report = runSearch(q, mode, keywords, session);
             model.addAttribute("report", report);
-            addBreedView(report, onlyBreed, model);
+            addView(report, onlyBreed, showAll, model);
         } catch (Exception e) {
             model.addAttribute("error", describe(e));
         }
@@ -139,7 +142,10 @@ public class SearchController {
      * 只留下至少提到其中一個品種的網站，並記下藏了幾個。
      */
     static List<Tree> visibleRanking(Report report, List<String> breeds, boolean onlyBreed) {
-        List<Tree> all = report.getRanking() == null ? new ArrayList<>() : report.getRanking();
+        return withBreeds(report.getRanking() == null ? new ArrayList<>() : report.getRanking(), breeds, onlyBreed);
+    }
+
+    private static List<Tree> withBreeds(List<Tree> all, List<String> breeds, boolean onlyBreed) {
         if (!onlyBreed || breeds.isEmpty()) return all;
         List<Tree> shown = new ArrayList<>();
         for (Tree t : all) {
@@ -153,13 +159,45 @@ public class SearchController {
         return shown;
     }
 
-    private static void addBreedView(Report report, boolean onlyBreed, Model model) {
+    /** 常用的領養網站（不管判斷結果都算領養平台）。 */
+    private static final java.util.Set<String> TRUSTED_URLS = new java.util.HashSet<>();
+    static {
+        for (Seed s : com.example.boogle.logic.SearchKeywordCommand.ADOPTION_SITES) TRUSTED_URLS.add(s.getUrl());
+        for (Seed s : com.example.boogle.logic.SearchKeywordCommand.CAT_ADOPTION_SITES) TRUSTED_URLS.add(s.getUrl());
+    }
+
+    /**
+     * 這個網站是不是「可以領養的平台」：首頁不是文章或新聞，而且
+     * 是常用領養網站，或網站裡找得到認養專區／待認養清單（領養等級 ≥ 2）。
+     */
+    static boolean isAdoptionPlatform(Tree t) {
+        if (t.getRoot().isDiscountedArticle()) return false;
+        return TRUSTED_URLS.contains(t.getRoot().getUrl()) || t.getAdoptionLevel() >= 2;
+    }
+
+    /** 預設只留領養平台；勾選「顯示全部網站」就全部顯示。 */
+    static List<Tree> adoptionPlatforms(List<Tree> all, boolean showAll) {
+        if (showAll) return all;
+        List<Tree> shown = new ArrayList<>();
+        for (Tree t : all) {
+            if (isAdoptionPlatform(t)) shown.add(t);
+        }
+        return shown;
+    }
+
+    /** 結果頁要顯示的排名：先篩領養平台，再篩品種；記下各藏了幾個。 */
+    private static void addView(Report report, boolean onlyBreed, boolean showAll, Model model) {
+        List<Tree> all = report.getRanking() == null ? new ArrayList<>() : report.getRanking();
+        List<Tree> platforms = adoptionPlatforms(all, showAll);
+        boolean noPlatform = platforms.isEmpty() && !all.isEmpty();
+        if (noPlatform) platforms = all;                 // 一個都找不到：改成全部顯示，並在畫面上說明
         List<String> breeds = breedNames(report);
-        List<Tree> ranking = visibleRanking(report, breeds, onlyBreed);
+        List<Tree> ranking = withBreeds(platforms, breeds, onlyBreed);
         model.addAttribute("breeds", breeds);
         model.addAttribute("ranking", ranking);
-        model.addAttribute("hiddenCount",
-                (report.getRanking() == null ? 0 : report.getRanking().size()) - ranking.size());
+        model.addAttribute("noPlatform", noPlatform);
+        model.addAttribute("hiddenNonAdoption", all.size() - platforms.size());
+        model.addAttribute("hiddenCount", platforms.size() - ranking.size());
     }
 
     /** 網址 → 搜尋引擎原本的名次（從 1 開始），給對照頁算名次升降。 */
