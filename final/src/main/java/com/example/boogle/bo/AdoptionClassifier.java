@@ -43,11 +43,19 @@ public final class AdoptionClassifier {
             "已認養|已領養|已送養|停止送養|認養截止|已找到主人|已找到新家|已結案|已售出", Pattern.CASE_INSENSITIVE);
     /** 文章的標題常見寫法。 */
     private static final Pattern ARTICLE_TITLE = Pattern.compile(
-            "懶人包|指南|須知|攻略|注意事項|全攻略|怎麼|如何|新手|知識|總整理|整理|心得|分享|推薦|必讀|一覽|是什麼|教學",
+            "懶人包|指南|須知|攻略|注意事項|全攻略|怎麼|如何|新手|知識|總整理|整理|心得|分享|推薦|必讀|一覽|是什麼|教學"
+                    + "|新聞|報導|快訊|專題|記者|關鍵字|標籤|搜尋結果|相關文章|討論",
             Pattern.CASE_INSENSITIVE);
     /** 文章的網址常見寫法。 */
     private static final Pattern ARTICLE_URL = Pattern.compile(
-            "/blog|/article|/news|/post|/posts/|/zt/|/knowledge|/guide|guide-to", Pattern.CASE_INSENSITIVE);
+            "/blog|/article|/news|/post|/posts/|/zt/|/knowledge|/guide|guide-to"
+                    // 新聞網站的標籤頁、關鍵字頁、搜尋頁：同一頁列出幾十則新聞標題，關鍵字一大堆，但不能領養
+                    + "|/tag/|/tags/|/tagging/|/keyword/|/topic/|/search|/category/|/forum|/thread"
+                    // 常見新聞網站（整個網站都算文章）
+                    + "|ettoday\\.net|storm\\.mg|udn\\.com|ftvnews\\.com|cna\\.com\\.tw|ltn\\.com|chinatimes\\.com"
+                    + "|setn\\.com|tvbs\\.com|nownews\\.com|ctwant\\.com|mirrormedia|newtalk\\.tw|pts\\.org\\.tw"
+                    + "|news\\.yahoo|tw\\.news|businesstoday|cw\\.com\\.tw|dcard\\.tw|ptt\\.cc|mobile01",
+            Pattern.CASE_INSENSITIVE);
 
     /** 個別動物資料的詞至少出現幾次才算（列表頁每隻動物都會寫性別、年齡…，文章通常只提一兩次）。 */
     static final int MIN_PROFILE_HITS = 5;

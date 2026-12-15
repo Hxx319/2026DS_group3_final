@@ -37,6 +37,12 @@ class AdoptionClassifierTest {
         assertEquals(1, AdoptionClassifier.classify("狗狗", "https://example.org/blog/dog-adoption", guide));
         assertTrue(AdoptionClassifier.isArticle("新手領養須知", "https://example.org/"));
         assertFalse(AdoptionClassifier.isArticle("臺北市動物保護處", "https://www.tcapo.gov.taipei/"));
+        // 新聞標籤頁、新聞網站
+        assertTrue(AdoptionClassifier.isArticle("動物之家 關鍵字 - 風傳媒", "https://www.storm.mg/keyword/x"));
+        assertTrue(AdoptionClassifier.isArticle("動物之家｜搜尋標籤", "http://udn.com/search/tagging/2/x"));
+        assertTrue(AdoptionClassifier.isArticle("毛孩出嫁", "https://pets.ettoday.net/news/2245469"));
+        assertFalse(AdoptionClassifier.isArticle("PACK 台灣認養地圖", "https://packtw.org/find-a-dog"));
+        assertFalse(AdoptionClassifier.isArticle("高雄市動物收容", "https://livestock.kcg.gov.tw/Pets/DongwuShourong"));
     }
 
     @Test

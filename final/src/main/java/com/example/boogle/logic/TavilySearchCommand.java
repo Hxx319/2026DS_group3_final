@@ -154,7 +154,8 @@ public class TavilySearchCommand extends AbstractCommand {
         if (!adoption || query.isEmpty()) return query;
         String q = query;
         if (!q.contains("待認養") && !q.contains("待領養")) q += " 待認養";
-        if (!q.contains("動物之家") && !q.contains("收容所")) q += " 動物之家";
+        // 原本補「動物之家」，結果 Tavily 找回一堆「動物之家」的新聞標籤頁，改成「送養」
+        if (!q.contains("送養")) q += " 送養";
         return q;
     }
 
