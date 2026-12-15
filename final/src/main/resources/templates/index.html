@@ -1,23 +1,53 @@
 <!DOCTYPE html>
-<!-- 負責：D（前端）。首頁：搜尋框、模式選擇、輸入語法說明 -->
+<!-- 負責：D（前端）。首頁：搜尋框、模式選擇、快速搜尋、輸入語法說明 -->
 <html xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Boogle 領養狗貓搜尋')}"></head>
 <body>
-<div class="wrap" style="text-align:center; padding-top:100px;">
-    <h1 style="font-size:56px; color:#4285f4; margin-bottom:8px;">Boogle</h1>
-    <p style="color:#666; margin-top:0;">領養狗、貓搜尋引擎：依「對領養有沒有幫助」重新排序</p>
+<style>
+    .hero { text-align:center; padding-top:56px; }
+    .hero-dogs { display:flex; justify-content:center; align-items:flex-end; gap:10px; height:150px; }
+    .hero-dogs .puppy { width:150px; height:98px; }
+    .hero-dogs .puppy.big { width:220px; height:142px; }
+    .hero h1 { font-size:64px; font-weight:900; color:var(--brand); margin:4px 0 0; letter-spacing:1px; }
+    .hero h1 small { display:block; font-size:17px; font-weight:600; color:var(--gray); letter-spacing:0; margin-top:2px; }
+    .search-card { display:inline-flex; flex-wrap:wrap; justify-content:center; gap:10px; align-items:center;
+                   background:var(--card); border-radius:28px; box-shadow:var(--shadow); padding:16px 18px; margin-top:22px; }
+    .search-card input[type=text] { width:440px; padding:13px 22px; font-size:18px; }
+    .options { margin-top:12px; display:flex; gap:16px; justify-content:center; flex-wrap:wrap; }
+    .quick { margin-top:18px; }
+    .quick a { display:inline-flex; align-items:center; gap:6px; margin:4px; padding:6px 14px; border-radius:999px;
+               background:var(--card); box-shadow:var(--shadow); text-decoration:none; color:var(--ink);
+               font-size:14px; transition:transform .12s; }
+    .quick a:hover { transform:translateY(-2px); color:var(--brand-dark); }
+    .quick a svg { width:14px; height:14px; }
+    .tips { max-width:720px; margin:30px auto 0; text-align:left; background:var(--card); border-radius:20px;
+            box-shadow:var(--shadow); padding:4px 20px; font-size:14px; color:var(--gray); }
+    .tips summary { padding:12px 0; font-weight:700; color:var(--ink); font-size:15px; }
+    .tips ul { margin:0 0 14px; padding-left:20px; line-height:1.9; }
+</style>
+<div class="wrap hero">
+    <div class="hero-dogs">
+        <svg th:replace="~{fragments :: puppy('snow peek')}"></svg>
+        <svg th:replace="~{fragments :: puppy('big')}"></svg>
+        <svg th:replace="~{fragments :: puppy('choco peek')}"></svg>
+    </div>
+    <h1>Boogle<small>幫毛孩找家的搜尋引擎：依「對領養有沒有幫助」重新排序</small></h1>
 
-    <div th:if="${error}" class="message error" th:text="${error}"></div>
+    <div th:if="${error}" class="message error" style="max-width:640px; margin:20px auto;">
+        <svg th:replace="~{fragments :: puppy('snow')}"></svg><div th:text="${error}"></div>
+    </div>
 
     <form th:action="@{/search}" method="get" data-loading="true">
-        <input type="text" name="q" style="width:480px; padding:12px 20px; font-size:18px;"
-               th:value="${q != null ? q : '狗 送養 動物之家'}" autofocus>
-        <select name="mode">
-            <option value="S" th:selected="${mode == null or mode == 'S'}">指定網站</option>
-            <option value="T" th:selected="${mode == 'T'}">Tavily 搜尋</option>
-        </select>
-        <button type="submit">搜尋</button>
-        <div style="margin-top:10px;">
+        <div class="search-card">
+            <input type="text" name="q" th:value="${q != null ? q : '狗 送養 動物之家'}" autofocus
+                   placeholder="例如：台北 領養貓、柴犬、adopt dog">
+            <select name="mode">
+                <option value="S" th:selected="${mode == null or mode == 'S'}">指定網站</option>
+                <option value="T" th:selected="${mode == 'T'}">Tavily 搜尋</option>
+            </select>
+            <button type="submit">搜尋</button>
+        </div>
+        <div class="options">
             <label class="only-breed" title="搜尋字有品種（例如柴犬、英短）時有效">
                 <input type="checkbox" name="only" value="breed" th:checked="${only == true}"> 只看提到品種的網站
             </label>
@@ -27,15 +57,26 @@
         </div>
     </form>
 
-    <div style="color:#777; font-size:14px; margin-top:22px; line-height:1.9;">
-        <div><b>指定網站</b>：對 7 個網站排名，含貓咪送養與寵物店兩個對照組（快）　<b>Tavily 搜尋</b>：先用 Tavily 找網站再排名（慢，會用到額度）</div>
-        <div>空白分隔多個關鍵字　｜　<code>送養:3</code> 自訂權重　｜　<code>販售:-1</code> 負權重（扣分）</div>
-        <div>搜尋字有「貓」就找貓、有「狗」或「犬」就找狗，都沒寫就兩種都找</div>
-        <div>搜尋字有領養、送養、流浪這類詞時，寵物店和犬舍會被扣分</div>
-        <div>結果頁預設只顯示可以領養的平台（常用領養網站，或有認養專區、待認養清單的網站）；想看文章和新聞，勾選「顯示全部網站」</div>
-        <div>搜尋字有品種（柴犬、柯基、貴賓、米克斯、英短、橘貓…）時，提到該品種的網站會加分，別名也算（柴柴、shiba）</div>
-        <div>含空白的詞用引號包起來：<code>"流浪 動物"</code>、<code>「流浪 動物」</code></div>
+    <div class="quick">
+        <a th:each="term : ${#strings.arraySplit('領養狗,台北 領養貓,柴犬 領養,領養 指南,adopt cat,领养 猫', ',')}"
+           th:href="@{/search(q=${term}, mode='S')}" data-loading="true">
+            <svg th:replace="~{fragments :: paw}"></svg><span th:text="${term}"></span>
+        </a>
     </div>
+
+    <details class="tips">
+        <summary>搜尋小技巧</summary>
+        <ul>
+            <li><b>指定網站</b>：對 7 個網站排名，含貓咪送養與寵物店兩個對照組（快）；<b>Tavily 搜尋</b>：先用 Tavily 找網站再排名（慢，會用到額度）</li>
+            <li>空白分隔多個關鍵字；<code>送養:3</code> 自訂權重；<code>販售:-1</code> 負權重（扣分）</li>
+            <li>英文、簡體、日文、韓文也可以搜：<code>adopt dog</code>、<code>领养猫</code>、<code>里親 猫</code>、<code>강아지 입양</code> 會自動轉成繁體中文關鍵字</li>
+            <li>搜尋字有「貓」就找貓、有「狗」或「犬」就找狗，都沒寫就兩種都找</li>
+            <li>搜尋字有領養、送養、流浪這類詞時，寵物店和犬舍會被扣分</li>
+            <li>結果預設只顯示可以領養的平台；搜尋字有「指南、教學、流程、須知」這類詞時，教學文章也會出現；想看全部，勾選「顯示全部網站」</li>
+            <li>搜尋字有品種（柴犬、柯基、貴賓、米克斯、英短、橘貓…）時，提到該品種的網站會加分，別名也算（柴柴、shiba）</li>
+            <li>含空白的詞用引號包起來：<code>"流浪 動物"</code>、<code>「流浪 動物」</code></li>
+        </ul>
+    </details>
 </div>
 <div th:replace="~{fragments :: loading}"></div>
 </body>

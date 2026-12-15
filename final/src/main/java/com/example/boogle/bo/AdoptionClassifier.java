@@ -60,6 +60,21 @@ public final class AdoptionClassifier {
     /** 個別動物資料的詞至少出現幾次才算（列表頁每隻動物都會寫性別、年齡…，文章通常只提一兩次）。 */
     static final int MIN_PROFILE_HITS = 5;
 
+    /** 搜尋字有這些詞，代表使用者想看教學文章（例如「領養 指南」「領養狗 流程」）。 */
+    private static final Pattern GUIDE_INTENT = Pattern.compile(
+            "指南|教學|流程|須知|懶人包|攻略|注意事項|怎麼|如何|步驟|條件|準備|心得|文章|知識|新手");
+
+    /**
+     * 使用者是不是想看教學文章：正權重的關鍵字裡有「指南、教學、流程…」。
+     * 這時文章不打折、結果頁也不藏文章；其他時候只顯示可以領養的平台。
+     */
+    public static boolean wantsGuide(java.util.Collection<Keyword> keywords) {
+        for (Keyword k : keywords) {
+            if (k.getWeight() > 0 && GUIDE_INTENT.matcher(k.getName()).find()) return true;
+        }
+        return false;
+    }
+
     /** 這頁是不是文章（看標題和網址）。 */
     public static boolean isArticle(String title, String url) {
         return (title != null && ARTICLE_TITLE.matcher(title).find())

@@ -171,6 +171,6 @@ public class Node {
 
     /** 是文章、而且不是待認養清單：關鍵字分數要打折。 */
     public boolean isDiscountedArticle() {
-        return article && adoptionLevel < 2;
+        return article && adoptionLevel < 2 && !AdoptionClassifier.wantsGuide(keywords);   // 想看教學文章時不打折
     }
 }

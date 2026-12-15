@@ -16,13 +16,15 @@
             <a th:href="@{/search(q=${q}, mode=${mode})}">← 回到搜尋結果</a>
             ｜來源：<span th:text="${report.source}"></span>
         </p>
-        <div th:if="${#lists.isEmpty(report.ranking)}" class="message empty">沒有找到結果，無法對照。</div>
+        <div th:if="${#lists.isEmpty(report.ranking)}" class="message empty">
+            <svg th:replace="~{fragments :: puppy('peek')}"></svg><div>沒有找到結果，無法對照。</div>
+        </div>
 
         <div th:unless="${#lists.isEmpty(report.ranking)}"
-             style="display:grid; grid-template-columns:1fr 1fr; gap:24px;">
+             style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:24px;">
             <div>
-                <h3>搜尋引擎原本的順序</h3>
-                <table>
+                <h3><svg th:replace="~{fragments :: puppy('snow')}"></svg>搜尋引擎原本的順序</h3>
+                <div class="results"><table>
                     <tr th:each="seed, stat : ${report.originalOrder}">
                         <td class="rank" th:text="${stat.count}"></td>
                         <td>
@@ -30,14 +32,14 @@
                             <div class="url" th:text="${seed.url}"></div>
                         </td>
                     </tr>
-                </table>
+                </table></div>
             </div>
             <div>
-                <h3>Boogle 的排名</h3>
-                <table>
+                <h3><svg th:replace="~{fragments :: puppy('')}"></svg>Boogle 的排名</h3>
+                <div class="results"><table>
                     <tr th:each="tree, stat : ${report.ranking}"
                         th:with="old=${originalRank.get(tree.root.url)}">
-                        <td class="rank top" th:text="${stat.count}"></td>
+                        <td class="rank top"><span th:text="${stat.count}"></span></td>
                         <td>
                             <div th:text="${tree.name}"></div>
                             <div class="url" th:text="${tree.root.url}"></div>
@@ -52,7 +54,7 @@
                             </div>
                         </td>
                     </tr>
-                </table>
+                </table></div>
             </div>
         </div>
     </div>

@@ -1,0 +1,76 @@
+package com.example.boogle;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+
+/**
+ * 真的啟動網站（mock 模式，不連網），打開每一頁，確認畫面（Thymeleaf 範本）沒有寫錯。
+ * 範本寫錯時網頁會回 500，這個測試就會失敗。
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("mock")
+class PagesRenderTest {
+
+    @Value("${local.server.port}")
+    int port;
+
+    private final HttpClient client = HttpClient.newHttpClient();
+
+    private String get(String path) throws Exception {
+        HttpResponse<String> r = client.send(
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).build(),
+                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        assertEquals(200, r.statusCode(), path + " 回應 " + r.statusCode() + "：" + r.body());
+        return r.body();
+    }
+
+    private static String q(String s) {
+        return URLEncoder.encode(s, StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void homePage() throws Exception {
+        String html = get("/");
+        assertTrue(html.contains("Boogle"));
+        assertTrue(html.contains("class=\"puppy"), "首頁要有 Q 版小狗");
+        assertTrue(html.contains("搜尋小技巧"));
+    }
+
+    @Test
+    void resultPageWithAnimalCards() throws Exception {
+        String html = get("/search?q=" + q("領養 狗"));
+        assertTrue(html.contains("可以領養的毛孩"));
+        assertTrue(html.contains("〔假資料〕黑糖"));
+        assertTrue(html.contains("網站排名"));
+    }
+
+    @Test
+    void foreignSearchShowsWhatWasSearched() throws Exception {
+        String html = get("/search?q=" + q("adopt cat"));
+        assertTrue(html.contains("領養 貓"), "要提示 adopt cat 被當成 領養 貓 搜尋");
+    }
+
+    @Test
+    void emptySearchGoesBackHome() throws Exception {
+        String html = get("/search?q=");
+        assertTrue(html.contains("請先輸入關鍵字"));
+    }
+
+    @Test
+    void comparePage() throws Exception {
+        String html = get("/compare?q=" + q("領養 狗"));
+        assertTrue(html.contains("Boogle 的排名"));
+    }
+}

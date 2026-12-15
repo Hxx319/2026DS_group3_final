@@ -7,6 +7,8 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
+import com.example.boogle.bo.Animal;
+import com.example.boogle.bo.AnimalRanker;
 import com.example.boogle.bo.Keyword;
 import com.example.boogle.bo.Node;
 import com.example.boogle.bo.Tree;
@@ -54,8 +56,14 @@ public class MockFacade extends Facade {
         original.add(new Seed("〔假資料〕全國動物收容系統（認養公告）", "https://www.pet.gov.tw/AnimalApp/AnnounceMent.aspx?PageType=Adopt"));
 
         List<Keyword> kws = new ArrayList<>(List.of(keywords));
+        // 假的動物卡片（沒有照片，畫面上會顯示 Q 版小狗），一樣用關鍵字權重排名
+        List<Animal> animals = new ArrayList<>();
+        animals.add(new Animal("〔假資料〕小橘", "貓", "公", "幼年", "台北", null, "https://www.pet.gov.tw/", null, "領養 送養 貓 台北"));
+        animals.add(new Animal("〔假資料〕黑糖", "狗", "母", "成年", "新北", null, "https://www.pet.gov.tw/", null, "領養 送養 狗 米克斯 新北"));
+        animals.add(new Animal("〔假資料〕奶茶", "貓", "母", "成年", "桃園", null, "https://www.pet.gov.tw/", null, "送養 貓 桃園"));
+        animals.add(new Animal("〔假資料〕柴柴", "狗", "公", "幼年", "台中", null, "https://www.pet.gov.tw/", null, "領養 狗 柴犬 台中"));
         return new Report(ranking, List.of("領養狗 台北", "動物之家 認養", "米克斯 認養"),
-                "假資料（mock 模式）", kws, 1234, original);
+                "假資料（mock 模式）", kws, 1234, original, AnimalRanker.rank(animals, kws, AnimalRanker.TOP_K));
     }
 
     /**
