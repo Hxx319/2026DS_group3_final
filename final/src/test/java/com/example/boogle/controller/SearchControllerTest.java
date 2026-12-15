@@ -57,6 +57,12 @@ class SearchControllerTest {
         List<Tree> all = List.of(article, trusted, listing, plain);
         assertEquals(List.of(trusted, listing), SearchController.adoptionPlatforms(all, false));
         assertEquals(all, SearchController.adoptionPlatforms(all, true));             // 顯示全部
+
+        // 搜尋「領養 指南」：文章不打折、也會顯示
+        List<Keyword> guideKws = List.of(new Keyword("指南", 1), new Keyword("送養", 2));
+        Tree guideArticle = site("http://a/blog/送養", guideKws);
+        assertEquals(List.of(guideArticle), SearchController.adoptionPlatforms(List.of(guideArticle), false, true));
+        assertEquals(false, guideArticle.getRoot().isDiscountedArticle());
     }
 
     @Test
@@ -81,5 +87,20 @@ class SearchControllerTest {
     @Test
     void blankInputGivesNoKeywords() {
         assertEquals(0, c.parseInput("   ").length);
+    }
+
+    @Test
+    void foreignSearchWordsBecomeTheSameKeywords() {
+        List<String> zh = names(c.parseInput("領養 狗"));
+        assertEquals(zh, names(c.parseInput("adopt dog")));      // 英文
+        assertEquals(zh, names(c.parseInput("领养 狗")));         // 簡體
+        assertEquals(zh, names(c.parseInput("입양 강아지")));     // 韓文
+        assertEquals(3.0, c.parseInput("adopt:3 dog")[0].getWeight());
+    }
+
+    private static List<String> names(Keyword[] ks) {
+        List<String> out = new java.util.ArrayList<>();
+        for (Keyword k : ks) out.add(k.getName());
+        return out;
     }
 }

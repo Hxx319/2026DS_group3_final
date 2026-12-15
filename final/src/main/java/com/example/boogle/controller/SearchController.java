@@ -61,6 +61,8 @@ public class SearchController {
             model.addAttribute("error", "請先輸入關鍵字，再按搜尋。");
             return "index";
         }
+        // 英文、簡體、日文、韓文先轉成繁體中文（adopt dog → 領養 狗），結果頁會提示
+        if (com.example.boogle.bo.Lang.changes(q)) model.addAttribute("translated", com.example.boogle.bo.Lang.toChinese(q));
         Keyword[] keywords = parseInput(q);
         if (keywords.length == 0) {
             model.addAttribute("error", "看不出任何關鍵字，請檢查引號有沒有成對，例如：\"流浪 動物\" 狗");
@@ -177,10 +179,15 @@ public class SearchController {
 
     /** 預設只留領養平台；勾選「顯示全部網站」就全部顯示。 */
     static List<Tree> adoptionPlatforms(List<Tree> all, boolean showAll) {
+        return adoptionPlatforms(all, showAll, false);
+    }
+
+    /** 想看教學文章（搜尋字有指南、教學…）時，文章也顯示；其他非領養網站一樣藏起來。 */
+    static List<Tree> adoptionPlatforms(List<Tree> all, boolean showAll, boolean guide) {
         if (showAll) return all;
         List<Tree> shown = new ArrayList<>();
         for (Tree t : all) {
-            if (isAdoptionPlatform(t)) shown.add(t);
+            if (isAdoptionPlatform(t) || (guide && t.getRoot().isArticle())) shown.add(t);
         }
         return shown;
     }
@@ -188,7 +195,10 @@ public class SearchController {
     /** 結果頁要顯示的排名：先篩領養平台，再篩品種；記下各藏了幾個。 */
     private static void addView(Report report, boolean onlyBreed, boolean showAll, Model model) {
         List<Tree> all = report.getRanking() == null ? new ArrayList<>() : report.getRanking();
-        List<Tree> platforms = adoptionPlatforms(all, showAll);
+        boolean guide = report.getKeywords() != null
+                && com.example.boogle.bo.AdoptionClassifier.wantsGuide(report.getKeywords());
+        model.addAttribute("guide", guide);
+        List<Tree> platforms = adoptionPlatforms(all, showAll, guide);
         boolean noPlatform = platforms.isEmpty() && !all.isEmpty();
         if (noPlatform) platforms = all;                 // 一個都找不到：改成全部顯示，並在畫面上說明
         List<String> breeds = breedNames(report);
@@ -223,12 +233,12 @@ public class SearchController {
     }
 
     /**
-     * 切出關鍵字：空白分隔；引號（半形、全形、「」）內的空白不切開；
+     * 切出關鍵字：先把外文、簡體轉成繁體中文（見 Lang）；空白分隔；引號（半形、全形、「」）內的空白不切開；
      * 「詞:權重」交給 Keyword.parse() 處理；同一個詞重複出現時，以後面的為準。
      */
     Keyword[] parseInput(String text) {
         Map<String, Keyword> byName = new LinkedHashMap<>();
-        for (String token : tokenize(text)) {
+        for (String token : tokenize(com.example.boogle.bo.Lang.toChinese(text))) {
             Keyword k = Keyword.parse(token);
             byName.remove(k.getName());   // 先移除再放入：後面的覆蓋前面的
             byName.put(k.getName(), k);

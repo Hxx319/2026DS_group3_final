@@ -8,23 +8,31 @@
 
     <!-- 例外：搜尋服務掛掉等 -->
     <div th:if="${error}" class="message error">
-        <div th:text="${error}"></div>
-        <p><a th:href="@{/}">回首頁</a>　或改選「指定網站」模式再試一次。</p>
+        <svg th:replace="~{fragments :: puppy('snow')}"></svg>
+        <div><div th:text="${error}"></div>
+        <p style="margin:8px 0 0;"><a th:href="@{/}">回首頁</a>　或改選「指定網站」模式再試一次。</p></div>
     </div>
 
     <div th:if="${report != null}"
          th:with="unavailable=${report.source != null and #strings.contains(report.source, '搜尋服務暫時無法使用')}">
         <!-- 例外：Tavily 出錯（金鑰、額度、網路）。原因寫在 report.source 裡 -->
         <div th:if="${unavailable}" class="message error">
-            <div th:text="${report.source}"></div>
-            <p>再按一次搜尋重試，或改選「指定網站」模式。</p>
+            <svg th:replace="~{fragments :: puppy('snow')}"></svg>
+            <div><div th:text="${report.source}"></div>
+            <p style="margin:8px 0 0;">再按一次搜尋重試，或改選「指定網站」模式。</p></div>
+        </div>
+
+        <!-- 外文或簡體的搜尋字：告訴使用者實際用哪些中文關鍵字搜尋 -->
+        <div th:if="${translated}" class="notice">
+            <svg th:replace="~{fragments :: paw}"></svg>
+            <span>已將「<b th:text="${q}"></b>」當成「<b th:text="${translated}"></b>」搜尋</span>
         </div>
 
         <div class="meta">
             來源：<span th:text="${report.source}"></span>
             ｜<span th:text="${#lists.size(ranking)}"></span> 個網站
             <span th:if="${hiddenNonAdoption > 0}">
-                （已隱藏 <span th:text="${hiddenNonAdoption}"></span> 個文章或非領養網站，
+                （已隱藏 <span th:text="${hiddenNonAdoption}"></span> <span th:text="${guide} ? '個非領養、非教學網站' : '個文章或非領養網站'"></span>，
                 <a th:href="@{/search(q=${q}, mode=${mode}, all='1')}">顯示全部</a>）
             </span>
             <span th:if="${noPlatform}">（找不到可以確定是領養平台的網站，以下顯示全部結果）</span>
@@ -40,13 +48,17 @@
 
         <!-- 可以領養的動物：搜尋到的網站裡的動物清單＋農業部開放資料，依關鍵字權重排名 -->
         <div th:unless="${#lists.isEmpty(report.animals)}">
-            <h3 style="margin:18px 0 0;">可以領養的毛孩
-                <span class="meta" style="font-weight:normal;">依關鍵字權重排序，前 <span th:text="${#lists.size(report.animals)}"></span> 名</span>
+            <h3><svg th:replace="~{fragments :: puppy('')}"></svg>可以領養的毛孩
+                <span class="meta" style="font-weight:normal; font-size:14px; margin:0;">依關鍵字權重排序，前 <span th:text="${#lists.size(report.animals)}"></span> 名</span>
             </h3>
             <div class="animals">
                 <a class="animal" th:each="a : ${report.animals}" th:href="${a.link}" target="_blank" rel="noopener">
-                    <img class="photo" th:if="${a.photo != null}" th:src="${a.photo}" alt="" loading="lazy"
-                         referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">
+                    <!-- 顯示動物本人的照片；沒有照片或載入失敗時，才露出底下的「暫無照片」 -->
+                    <div class="photo-box">
+                        <div class="no-photo"><svg th:replace="~{fragments :: paw}"></svg>暫無照片</div>
+                        <img class="photo" th:if="${a.photo != null}" th:src="${a.photo}" th:alt="${a.name}" loading="lazy"
+                             referrerpolicy="no-referrer" onerror="this.style.display='none'">
+                    </div>
                     <div class="body">
                         <div class="name" th:text="${a.name}"></div>
                         <div class="info" th:text="${a.summary}"></div>
@@ -62,11 +74,13 @@
 
         <!-- 例外：查無結果 -->
         <div th:if="${#lists.isEmpty(report.ranking) and !unavailable}" class="message empty">
-            沒有找到結果。換幾個關鍵字，或改用另一種搜尋模式試試。
+            <svg th:replace="~{fragments :: puppy('peek')}"></svg>
+            <div>小狗找了一圈，沒有找到結果。<br>換幾個關鍵字，或改用另一種搜尋模式試試。</div>
         </div>
         <div th:if="${#lists.isEmpty(ranking) and !#lists.isEmpty(report.ranking)}" class="message empty">
-            沒有網站提到<span th:text="${#strings.listJoin(breeds, '、')}"></span>。
-            取消勾選「只看提到品種的網站」可以看全部結果。
+            <svg th:replace="~{fragments :: puppy('peek')}"></svg>
+            <div>沒有網站提到<span th:text="${#strings.listJoin(breeds, '、')}"></span>。
+            取消勾選「只看提到品種的網站」可以看全部結果。</div>
         </div>
 
         <div th:unless="${#lists.isEmpty(ranking)}">
@@ -75,10 +89,12 @@
                 <button type="button" class="plain" onclick="toggleAll(false)">全部收合</button>
                 <a th:href="@{/compare(q=${q}, mode=${mode})}">和搜尋引擎原本的順序對照 →</a>
             </div>
+            <h3 style="margin-top:6px;"><svg th:replace="~{fragments :: puppy('choco')}"></svg>網站排名</h3>
+            <div class="results">
             <table>
                 <tr><th>名次</th><th>網站</th><th>總分</th></tr>
                 <tr th:each="tree, stat : ${ranking}">
-                    <td class="rank" th:classappend="${stat.count <= 3} ? 'top'" th:text="${stat.count}"></td>
+                    <td class="rank" th:classappend="${stat.count <= 3} ? 'top'"><span th:text="${stat.count}"></span></td>
                     <td>
                         <a th:href="${tree.bestPage().url}" th:text="${tree.name}" target="_blank" rel="noopener"></a>
                         <div class="url" th:text="${tree.root.url}"></div>
@@ -116,10 +132,11 @@
                     <td class="score" th:text="${#numbers.formatDecimal(tree.score, 1, 1)}"></td>
                 </tr>
             </table>
+            </div>
         </div>
 
         <div class="related" th:unless="${#lists.isEmpty(report.relatedTerms)}">
-            <h3>相關搜尋</h3>
+            <h3><svg th:replace="~{fragments :: puppy('snow')}"></svg>相關搜尋</h3>
             <a th:each="term : ${report.relatedTerms}" th:text="${term}" data-loading="true"
                th:href="@{/search(q=${term}, mode='T')}"></a>
         </div>

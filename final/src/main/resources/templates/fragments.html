@@ -1,71 +1,167 @@
 <!DOCTYPE html>
-<!-- 負責：D（前端）。共用片段：head（含樣式）、搜尋列、載入中遮罩 -->
+<!-- 負責：D（前端）。共用片段：head（含樣式）、Q 版熱狗臘腸狗、搜尋列、載入中遮罩 -->
 <html xmlns:th="http://www.thymeleaf.org">
 <head th:fragment="head(title)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${title}">Boogle</title>
     <style>
-        :root { --blue:#4285f4; --green:#006621; --gray:#666; --line:#eee; }
-        body { font-family: sans-serif; margin: 0; color: #222; }
-        a { color: #1a0dab; }
-        .wrap { max-width: 960px; margin: 0 auto; padding: 20px 16px 60px; }
-        .topbar { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
-        .logo { font-size: 32px; font-weight: bold; color: var(--blue); text-decoration: none; }
-        input[type=text] { width: 420px; max-width: 100%; padding: 9px 18px; font-size: 16px;
-                           border: 1px solid #ccc; border-radius: 22px; box-sizing: border-box; }
-        select, button { padding: 9px 16px; font-size: 15px; border-radius: 22px; }
-        button { border: none; background: var(--blue); color: white; cursor: pointer; }
-        button.plain { background: #f1f3f4; color: #333; }
-        .meta { color: var(--gray); font-size: 14px; margin: 14px 0; }
-        .chip { display:inline-block; background:#e8f0fe; color:#174ea6; border-radius:12px;
-                padding:2px 10px; margin:2px 4px 2px 0; font-size:13px; }
-        .chip.neg { background:#fce8e6; color:#a50e0e; }
+        /* 暖色系：奶油底、橘棕色主色，搭配 Q 版小狗 */
+        :root { --brand:#e8833a; --brand-dark:#b85d1c; --brand-soft:#fff0e0; --bg:#fffaf3;
+                --ink:#3b2a1e; --gray:#7a6a5d; --line:#f1e4d3; --green:#3c8a3f; --link:#9a4a12;
+                --card:#ffffff; --shadow:0 4px 16px rgba(120,72,30,.10); }
+        * { box-sizing: border-box; }
+        body { font-family: "Nunito", "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+               margin: 0; color: var(--ink); background: var(--bg); line-height: 1.55; }
+        a { color: var(--link); }
+        code { background:#f6eadb; border-radius:6px; padding:1px 6px; }
+        .wrap { max-width: 1000px; margin: 0 auto; padding: 18px 16px 70px; }
+
+        /* 搜尋列 */
+        .topbar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; background:var(--card);
+                  border-radius:22px; padding:10px 16px; box-shadow:var(--shadow); margin-bottom:8px; }
+        .logo { display:flex; align-items:center; gap:6px; font-size:30px; font-weight:900;
+                color:var(--brand); text-decoration:none; letter-spacing:.5px; }
+        .logo .puppy { width:62px; height:40px; }
+        input[type=text] { width:420px; max-width:100%; padding:10px 20px; font-size:16px; color:var(--ink);
+                           border:2px solid var(--line); border-radius:999px; background:#fffdf9; outline:none;
+                           transition:border-color .15s, box-shadow .15s; }
+        input[type=text]:focus { border-color:var(--brand); box-shadow:0 0 0 4px rgba(232,131,58,.15); }
+        select, button { padding:10px 18px; font-size:15px; border-radius:999px; font-family:inherit; }
+        select { border:2px solid var(--line); background:#fffdf9; color:var(--ink); }
+        button { border:none; background:var(--brand); color:white; cursor:pointer; font-weight:700;
+                 box-shadow:0 3px 0 var(--brand-dark); transition:transform .1s, box-shadow .1s; }
+        button:hover { background:#f0904a; }
+        button:active { transform:translateY(2px); box-shadow:0 1px 0 var(--brand-dark); }
+        button.plain { background:#f6eadb; color:var(--ink); box-shadow:0 3px 0 #e3cfb6; font-weight:600; }
+        .only-breed { font-size:13px; color:var(--gray); white-space:nowrap; cursor:pointer; }
+        .only-breed input { accent-color: var(--brand); }
+
+        .meta { color:var(--gray); font-size:14px; margin:12px 0; }
+        .chip { display:inline-block; background:var(--brand-soft); color:var(--brand-dark); border-radius:999px;
+                padding:2px 11px; margin:3px 4px 3px 0; font-size:13px; font-weight:600; }
+        .chip.neg { background:#fde6e4; color:#b3261e; }
+        .notice { display:flex; align-items:center; gap:8px; background:#eef7ee; color:#2f6b31;
+                  border-radius:14px; padding:8px 14px; font-size:14px; margin:10px 0; }
+        h3 { margin:22px 0 4px; font-size:20px; display:flex; align-items:center; gap:4px 8px; flex-wrap:wrap; }
+        h3 .puppy { width:52px; height:34px; }
+
+        /* 動物卡片 */
+        .animals { display:grid; grid-template-columns:repeat(auto-fill, minmax(175px, 1fr)); gap:16px; margin:14px 0 26px; }
+        .animal { display:block; border-radius:18px; overflow:hidden; text-decoration:none; color:inherit;
+                  background:var(--card); box-shadow:var(--shadow); transition:transform .15s, box-shadow .15s; }
+        .animal:hover { transform:translateY(-4px) rotate(-.5deg); box-shadow:0 10px 24px rgba(120,72,30,.18); }
+        .animal .photo-box { position:relative; aspect-ratio:1/1; background:var(--brand-soft);
+                             display:flex; align-items:center; justify-content:center; }
+        .animal .no-photo { display:flex; flex-direction:column; align-items:center; gap:6px;
+                            color:#c9a27c; font-size:13px; font-weight:600; }
+        .animal .no-photo .paw { width:34px; height:34px; opacity:.5; }
+        .animal .photo { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+        .animal .body { padding:9px 12px 12px; font-size:13px; line-height:1.5; }
+        .animal .name { font-weight:800; font-size:15px; color:var(--ink); }
+        .animal .info { color:var(--gray); }
+        .animal .src { color:var(--green); font-size:12px; margin-top:2px; }
+        .animal .score { color:var(--brand-dark); font-size:12px; font-weight:700; }
+
+        /* 排名 */
+        .results { background:var(--card); border-radius:20px; box-shadow:var(--shadow); padding:6px 14px; }
         table { border-collapse: collapse; width: 100%; }
-        th, td { border-bottom: 1px solid var(--line); padding: 10px 8px; text-align: left; vertical-align: top; }
-        .rank { font-size: 20px; font-weight: bold; width: 48px; }
-        .rank.top { color: var(--blue); }
-        .score { font-weight: bold; white-space: nowrap; }
-        .url { color: var(--green); font-size: 13px; word-break: break-all; }
-        .animals { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:14px; margin:14px 0 26px; }
-        .animal { display:block; border:1px solid #e3e3e3; border-radius:12px; overflow:hidden;
-                  text-decoration:none; color:inherit; background:#fff; }
-        .animal:hover { box-shadow:0 2px 10px rgba(0,0,0,.12); }
-        .animal .photo { width:100%; aspect-ratio:1/1; object-fit:cover; background:#f1f3f4; display:block; }
-        .animal .body { padding:8px 10px 10px; font-size:13px; line-height:1.5; }
-        .animal .name { font-weight:bold; font-size:15px; color:#1a0dab; }
-        .animal .info { color:#444; }
-        .animal .src { color:#0b8043; font-size:12px; }
-        .animal .score { color:#777; font-size:12px; }
+        th { color:var(--gray); font-size:13px; font-weight:600; }
+        th, td { border-bottom: 1px dashed var(--line); padding: 12px 8px; text-align: left; vertical-align: top; }
+        tr:last-child td { border-bottom:none; }
+        td a { font-weight:700; text-decoration:none; }
+        td a:hover { text-decoration:underline; }
+        .rank { width:52px; }
+        .rank span, td.rank { font-size:17px; font-weight:900; color:var(--gray); }
+        .rank.top span { display:inline-flex; width:34px; height:34px; border-radius:50%; align-items:center;
+                         justify-content:center; color:white; background:var(--brand); box-shadow:0 2px 0 var(--brand-dark); }
+        .score { font-weight:800; white-space:nowrap; color:var(--brand-dark); }
+        .url { color:var(--green); font-size:13px; word-break:break-all; }
         .thumbs { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 2px; }
-        .thumbs img { width:96px; height:96px; object-fit:cover; border-radius:8px;
-                      background:#f1f3f4; display:block; }
-        .only-breed { font-size: 13px; color: #555; white-space: nowrap; }
-        .breed-hit { color: #0b8043; }
-        .breed-miss { color: #999; }
-        details { font-size: 13px; color: #444; margin-top: 6px; }
-        details summary { cursor: pointer; color: var(--gray); }
+        .thumbs img { width:96px; height:96px; object-fit:cover; border-radius:14px; background:var(--brand-soft); display:block; }
+        .breed-hit { color: var(--green); }
+        .breed-miss { color: #b3a596; }
+        details { font-size: 13px; color: var(--gray); margin-top: 6px; }
+        details summary { cursor: pointer; }
         details .page { margin: 4px 0 4px 8px; }
-        .related a { display: inline-block; margin: 4px 10px 4px 0; }
-        .message { margin: 40px 0; padding: 20px; border-radius: 12px; font-size: 17px; }
-        .message.error { background: #fce8e6; color: #a50e0e; }
-        .message.empty { background: #f1f3f4; color: #555; }
-        .toolbar { display:flex; gap:10px; align-items:center; margin: 6px 0 10px; }
-        /* 載入中遮罩 */
-        #loading { display:none; position:fixed; inset:0; background:rgba(255,255,255,.88);
+        .related a { display:inline-block; margin:4px 8px 4px 0; padding:4px 12px; border-radius:999px;
+                     background:var(--card); box-shadow:var(--shadow); text-decoration:none; }
+        .message { margin: 30px 0; padding: 22px; border-radius: 20px; font-size: 17px;
+                   display:flex; align-items:center; gap:16px; }
+        .message .puppy { width:130px; height:84px; flex:none; }
+        .message.error { background: #fde6e4; color: #a12a1f; }
+        .message.empty { background: var(--card); color: var(--gray); box-shadow:var(--shadow); }
+        @media (max-width:560px) {
+            .animals { grid-template-columns:1fr 1fr; gap:10px; }
+            .topbar input[type=text] { width:100%; }
+            .message { flex-direction:column; text-align:center; }
+        }
+        .toolbar { display:flex; gap:10px; align-items:center; margin: 10px 0 12px; flex-wrap:wrap; }
+
+        /* Q 版小狗：尾巴搖、眨眼；顏色用變數換花色 */
+        .puppy { --fur:#d9894a; --ear:#8e4a24; --belly:#ffe9cf; --pline:#5a2e14; overflow:visible; }
+        .puppy.choco { --fur:#7a4a2c; --ear:#4a2a16; --belly:#f0d2b0; --pline:#2e170a; }
+        .puppy.snow  { --fur:#f3dcb8; --ear:#c99a63; --belly:#fffaf0; --pline:#7a5a3a; }
+        .puppy .f { fill:var(--fur); } .puppy .e { fill:var(--ear); } .puppy .b { fill:var(--belly); }
+        .puppy .k { stroke:var(--pline); } .puppy .tk { stroke:var(--fur); }
+        .puppy .bun-top { fill:#f7c06b; } .puppy .bun { fill:#eea94f; }
+        .puppy .tail { transform-origin:34px 60px; animation:wag .45s ease-in-out infinite alternate; }
+        .puppy .eyes { transform-origin:148px 30px; animation:blink 4s infinite; }
+        .puppy.bounce { animation:hop .6s ease-in-out infinite alternate; }
+        .puppy.peek { animation:peek 3s ease-in-out infinite; }
+        @keyframes wag { from { transform:rotate(-12deg); } to { transform:rotate(14deg); } }
+        @keyframes blink { 0%,92%,100% { transform:scaleY(1); } 95% { transform:scaleY(.1); } }
+        @keyframes hop { from { transform:translateY(0); } to { transform:translateY(-14px); } }
+        @keyframes peek { 0%,100% { transform:translateY(8px) rotate(-4deg); } 50% { transform:translateY(0) rotate(4deg); } }
+        @media (prefers-reduced-motion: reduce) { .puppy, .puppy * { animation:none !important; } }
+
+        /* 載入中：小狗跳、腳印一個一個出現 */
+        #loading { display:none; position:fixed; inset:0; background:rgba(255,250,243,.94);
                    z-index:99; align-items:center; justify-content:center; flex-direction:column; }
         #loading.show { display:flex; }
-        .spinner { width:44px; height:44px; border:5px solid #dce6fb; border-top-color:var(--blue);
-                   border-radius:50%; animation:spin 1s linear infinite; }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        #loading p { color:#555; margin-top:16px; }
+        #loading .puppy { width:190px; height:124px; }
+        .paw { width:16px; height:16px; flex:none; }
+        .paws { display:flex; gap:14px; margin-top:10px; }
+        .paws span { width:16px; height:16px; opacity:0; animation:paw 1.6s infinite; }
+        .paws span:nth-child(2) { animation-delay:.2s; } .paws span:nth-child(3) { animation-delay:.4s; }
+        .paws span:nth-child(4) { animation-delay:.6s; } .paws span:nth-child(5) { animation-delay:.8s; }
+        @keyframes paw { 0%,100% { opacity:0; } 30%,70% { opacity:1; } }
+        #loading p { color:var(--gray); margin-top:14px; text-align:center; }
     </style>
 </head>
 <body>
 
+<!-- 原創 Q 版熱狗臘腸狗（SVG）：th:replace="~{fragments :: puppy('class')}"，class 可加 choco／snow（花色）、bounce／peek（動作） -->
+<svg th:fragment="puppy(cls)" th:class="'puppy ' + ${cls}" viewBox="0 0 180 116" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <g class="tail"><path class="k" d="M34 60 q-16 -6 -22 -26" fill="none" stroke-width="10" stroke-linecap="round"/><path class="tk" d="M34 60 q-16 -6 -22 -26" fill="none" stroke-width="6" stroke-linecap="round"/></g>
+    <rect class="f k" x="40" y="82" width="13" height="22" rx="6.5" stroke-width="3"/>
+    <rect class="f k" x="58" y="82" width="13" height="22" rx="6.5" stroke-width="3"/>
+    <rect class="f k" x="100" y="82" width="13" height="22" rx="6.5" stroke-width="3"/>
+    <rect class="f k" x="118" y="82" width="13" height="22" rx="6.5" stroke-width="3"/>
+    <rect class="bun-top k" x="22" y="34" width="118" height="28" rx="14" stroke-width="3"/>
+    <rect class="f k" x="28" y="42" width="110" height="32" rx="16" stroke-width="3"/>
+    <path d="M40 52 q6 -6 12 0 t12 0 t12 0 t12 0 t12 0 t12 0" fill="none" stroke="#e5533d" stroke-width="4.5" stroke-linecap="round"/>
+    <path class="bun k" d="M20 64 h124 a8 8 0 0 1 8 8 v2 a16 16 0 0 1 -16 16 h-108 a16 16 0 0 1 -16 -16 v-2 a8 8 0 0 1 8 -8 z" stroke-width="3"/>
+    <path d="M30 72 h104" stroke="#f7c983" stroke-width="3" stroke-linecap="round"/>
+    <ellipse class="b k" cx="160" cy="44" rx="15" ry="11" stroke-width="3"/>
+    <circle class="f k" cx="140" cy="36" r="22" stroke-width="3"/>
+    <ellipse class="b" cx="158" cy="44" rx="13" ry="8.5"/>
+    <ellipse cx="172" cy="40" rx="5.5" ry="4.3" fill="#3b1d0e"/>
+    <g class="eyes"><ellipse cx="148" cy="30" rx="4.5" ry="5.5" fill="#3b1d0e"/><circle cx="149.6" cy="28" r="1.7" fill="#fff"/></g>
+    <path d="M156 49 q5 4 10 0" fill="none" stroke="#3b1d0e" stroke-width="2.2" stroke-linecap="round"/>
+    <ellipse cx="141" cy="46" rx="5.5" ry="3.2" fill="#ff9e9e" opacity=".6"/>
+    <ellipse class="e k" cx="128" cy="40" rx="9" ry="17" transform="rotate(16 128 40)" stroke-width="3"/>
+</svg>
+
+<!-- 腳印圖示 -->
+<svg th:fragment="paw" class="paw" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" fill="#e8833a">
+    <ellipse cx="10" cy="13.5" rx="5" ry="4.2"/><circle cx="4" cy="8" r="2.2"/><circle cx="8" cy="4.5" r="2.2"/>
+    <circle cx="12" cy="4.5" r="2.2"/><circle cx="16" cy="8" r="2.2"/>
+</svg>
+
 <!-- 搜尋列：結果頁、對照頁共用 -->
 <form th:fragment="searchForm(q, mode)" th:action="@{/search}" method="get" data-loading="true" class="topbar">
-    <a class="logo" th:href="@{/}">Boogle</a>
+    <a class="logo" th:href="@{/}"><svg th:replace="~{fragments :: puppy('')}"></svg>Boogle</a>
     <input type="text" name="q" th:value="${q}" placeholder="例如：送養:3 &quot;流浪 動物&quot; 販售:-1">
     <select name="mode">
         <option value="S" th:selected="${mode == null or mode == 'S'}">指定網站</option>
@@ -83,8 +179,9 @@
 <!-- 載入中遮罩：送出表單或點相關搜尋時顯示，讓使用者知道沒有當機 -->
 <div th:fragment="loading">
     <div id="loading">
-        <div class="spinner"></div>
-        <p>搜尋中，正在抓取網頁並計分……<br>Tavily 搜尋可能需要數十秒，請稍候。</p>
+        <svg th:replace="~{fragments :: puppy('bounce')}"></svg>
+        <div class="paws"><span th:each="i : ${#numbers.sequence(1, 5)}"><svg th:replace="~{fragments :: paw}"></svg></span></div>
+        <p>小狗正在幫你找毛孩……正在抓取網頁並計分<br>Tavily 搜尋可能需要數十秒，請稍候。</p>
     </div>
     <script>
         (function () {

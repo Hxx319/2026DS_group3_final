@@ -284,6 +284,13 @@ class CommandTest {
     }
 
     @Test
+    void guideSearchKeepsTheQueryForArticles() {
+        FakeTavily tavily = new FakeTavily();
+        new TestTavilyCommand(tavily).execute(new Keyword("領養狗", 1), new Keyword("指南", 1));
+        assertEquals("領養狗 指南", tavily.lastQuery);                 // 不補「待認養 送養」
+    }
+
+    @Test
     void phraseAndNegativeKeywordsInQuery() {
         assertEquals("流浪 動物 送養",
                 TavilySearchCommand.buildQuery(new Keyword("流浪 動物", 1.5), new Keyword("販售", -1), new Keyword("送養", 2)));

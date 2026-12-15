@@ -46,7 +46,9 @@ public class TavilySearchCommand extends AbstractCommand {
     @Override
     protected List<Seed> collectSeeds(Keyword... keywords) {
         boolean adoption = wantsAdoption(keywords);
-        query = withListingIntent(withAnimalContext(buildQuery(keywords)), adoption);
+        // 想看教學文章（例如「領養 指南」）時，不補「待認養 送養」，讓 Tavily 照常找文章
+        boolean guide = com.example.boogle.bo.AdoptionClassifier.wantsGuide(java.util.Arrays.asList(keywords));
+        query = withListingIntent(withAnimalContext(buildQuery(keywords)), adoption && !guide);
         error = null;
         tavilySeeds = new ArrayList<>();
         addedSites = 0;
