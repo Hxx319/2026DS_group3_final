@@ -1,0 +1,20 @@
+# Render 的部署設定：在 Render 選 New → Blueprint，連到這個 repo 就會照這裡建立網站。
+# 兩個祕密值（Tavily 金鑰、網站密碼）不寫在這裡，建立時 Render 會請你輸入。
+services:
+  - type: web
+    name: boogle
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    branch: main
+    autoDeploy: true
+    envVars:
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: BOOGLE_PASSWORD
+        sync: false
+      - key: BOOGLE_TAVILY_PER_HOUR
+        value: "20"
+      - key: BOOGLE_TAVILY_PER_DAY
+        value: "200"

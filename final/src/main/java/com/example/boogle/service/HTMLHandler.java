@@ -39,7 +39,11 @@ public class HTMLHandler {
     /** 下載失敗（空字串）在快取保留多久（毫秒）：短一點，網站恢復後下次搜尋就能重試。 */
     static final long FAILURE_TTL_MS = 60 * 1000L;
     /** 快取最多幾個網頁，避免記憶體無限增加。 */
-    static final int CACHE_MAX = 400;
+    static final int CACHE_MAX = 200;
+    /** 每頁最多讀多少位元組；超過就截斷，避免巨大檔案把記憶體吃光。 */
+    static final int MAX_BYTES = 1_000_000;
+    /** 最多跟隨幾次轉址。 */
+    static final int MAX_REDIRECTS = 5;
 
     /** 快取的一筆：下載結果（下載中的話還沒完成）與到期時間。 */
     private static final class Entry {
@@ -65,9 +69,63 @@ public class HTMLHandler {
             "(?i).*\\.(?:png|jpe?g|gif|webp|svg|ico|bmp|avif|pdf|zip|rar|7z|gz|"
                     + "mp[34]|wav|ogg|webm|mov|avi|css|js|woff2?|ttf|eot|docx?|xlsx?|pptx?)$");
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    // 轉址自己處理（見 download），每一次都檢查目標是不是內部網路
     private final HttpClient client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(TIMEOUT_SEC))
-            .followRedirects(HttpClient.Redirect.NORMAL).build();
+            .followRedirects(HttpClient.Redirect.NEVER).build();
+
+    /**
+     * 是否拒絕抓內部網路（127.0.0.1、192.168.x.x、雲端主機的 169.254.169.254…）。
+     * 部署到網路上時一定要開（Dockerfile 設定了 BOOGLE_BLOCK_PRIVATE_HOSTS=true），
+     * 否則搜尋結果裡的網頁可以把爬蟲轉址去讀主機內部的資料。本機開發時預設不擋，方便測試。
+     */
+    private final boolean blockPrivateHosts;
+
+    public HTMLHandler() {
+        this("true".equalsIgnoreCase(System.getenv("BOOGLE_BLOCK_PRIVATE_HOSTS"))
+                || Boolean.getBoolean("boogle.blockPrivateHosts"));
+    }
+
+    public HTMLHandler(boolean blockPrivateHosts) {
+        this.blockPrivateHosts = blockPrivateHosts;
+    }
+
+    /** 這個主機名稱對應的每一個 IP 都是公開網路的位址才放行；查不到也不放行。 */
+    static boolean isPublicHost(String host) {
+        if (host == null || host.isBlank()) return false;
+        try {
+            java.net.InetAddress[] all = java.net.InetAddress.getAllByName(
+                    host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host);
+            for (java.net.InetAddress a : all) {
+                if (!isPublicAddress(a)) return false;
+            }
+            return all.length > 0;
+        } catch (java.net.UnknownHostException | SecurityException e) {
+            return false;
+        }
+    }
+
+    /** 本機、區域網路、連結本地（含雲端主機的 metadata 位址）、電信 NAT、多播等都不算公開位址。 */
+    static boolean isPublicAddress(java.net.InetAddress a) {
+        if (a.isAnyLocalAddress() || a.isLoopbackAddress() || a.isLinkLocalAddress()
+                || a.isSiteLocalAddress() || a.isMulticastAddress()) return false;
+        byte[] b = a.getAddress();
+        if (b.length == 4) {
+            int b0 = b[0] & 0xff, b1 = b[1] & 0xff;
+            if (b0 == 0) return false;                                  // 0.0.0.0/8
+            if (b0 == 100 && b1 >= 64 && b1 <= 127) return false;       // 100.64.0.0/10 電信 NAT
+            if (b0 == 198 && (b1 == 18 || b1 == 19)) return false;      // 198.18.0.0/15 測試用
+            if (b0 >= 240) return false;                                // 保留位址
+        } else if (b.length == 16) {
+            if ((b[0] & 0xfe) == 0xfc) return false;                    // fc00::/7 IPv6 私有位址
+        }
+        return true;
+    }
+
+    private boolean allowed(URI uri) {
+        return isHttp(uri) && uri.getHost() != null && uri.getUserInfo() == null
+                && (!blockPrivateHosts || isPublicHost(uri.getHost()));
+    }
 
     /** 相同 URL 在快取有效期間只下載一次；失敗也快取 1 分鐘，避免同一次搜尋反覆等待逾時。 */
     public String getHTML(String url) {
@@ -75,7 +133,7 @@ public class HTMLHandler {
         final String key;
         try {
             URI uri = withoutFragment(URI.create(url.strip()).normalize());
-            if (!isHttp(uri) || uri.getHost() == null || uri.getUserInfo() != null) return "";
+            if (!allowed(uri)) return "";
             key = uri.toString();
         } catch (IllegalArgumentException e) {
             return "";
@@ -135,15 +193,33 @@ public class HTMLHandler {
 
     private String download(String url) {
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(Duration.ofSeconds(TIMEOUT_SEC))
-                    .header("User-Agent", "Boogle/1.0 (adoption search crawler)")
-                    .header("Accept", "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.1")
-                    .GET().build();
-            HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
-            if (response.statusCode() < 200 || response.statusCode() >= 300) return "";
-            return new String(response.body(), detectCharset(
-                    response.headers().firstValue("Content-Type").orElse(""), response.body()));
+            URI target = URI.create(url);
+            for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
+                HttpRequest request = HttpRequest.newBuilder(target)
+                        .timeout(Duration.ofSeconds(TIMEOUT_SEC))
+                        .header("User-Agent", "Boogle/1.0 (adoption search crawler)")
+                        .header("Accept", "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.1")
+                        .GET().build();
+                HttpResponse<java.io.InputStream> response =
+                        client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+                try (java.io.InputStream body = response.body()) {
+                    int status = response.statusCode();
+                    if (status >= 300 && status < 400) {
+                        // 轉址：目標一樣要是 http(s)，而且（部署時）不能是內部網路
+                        String location = response.headers().firstValue("Location").orElse(null);
+                        if (location == null) return "";
+                        target = target.resolve(location.strip());
+                        if (!allowed(target)) return "";
+                        continue;
+                    }
+                    if (status < 200 || status >= 300) return "";
+                    String contentType = response.headers().firstValue("Content-Type").orElse("");
+                    if (!isTextType(contentType)) return "";            // 圖片、影片、壓縮檔…不讀
+                    byte[] bytes = body.readNBytes(MAX_BYTES);            // 最多讀 MAX_BYTES
+                    return new String(bytes, detectCharset(contentType, bytes));
+                }
+            }
+            return "";                                                   // 轉址太多次
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return "";
@@ -153,6 +229,13 @@ public class HTMLHandler {
     }
 
     /** HTTP header 優先，其次 HTML meta（含 http-equiv），最後 UTF-8。 */
+    /** 沒寫類型、或是網頁、純文字、JSON 才讀（相關搜尋會用到 JSON）。 */
+    static boolean isTextType(String contentType) {
+        if (contentType == null || contentType.isBlank()) return true;
+        String t = contentType.toLowerCase();
+        return t.contains("html") || t.contains("xml") || t.contains("text/") || t.contains("json");
+    }
+
     private Charset detectCharset(String contentType, byte[] bytes) {
         Charset header = charsetIn(contentType);
         if (header != null) return header;

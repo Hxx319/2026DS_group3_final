@@ -10,6 +10,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 
 import com.example.boogle.bo.Keyword;
 import com.example.boogle.bo.Tree;
@@ -70,6 +71,13 @@ public class SearchController {
             model.addAttribute("error", describe(e));
         }
         return "result";
+    }
+
+    /** 給雲端主機確認網站是否正常（不需要密碼）。 */
+    @GetMapping("/healthz")
+    @ResponseBody
+    public String health() {
+        return "ok";
     }
 
     /** 對照頁：左邊是搜尋引擎原本的順序，右邊是我們的排名。 */

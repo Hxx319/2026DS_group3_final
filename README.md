@@ -39,6 +39,25 @@
 
 Mac 出現 `permission denied: ./mvnw` 時，把 `./mvnw` 換成 `sh ./mvnw` 即可。
 
+本機執行時網站只接受自己電腦的連線；同一個 Wi-Fi 的其他人連不進來。若 `localhost` 打不開，改用 http://127.0.0.1:8080 。
+
+### 部署到網路上（Render）
+
+不用自己啟動、有網址就能用。設定檔是最外層的 `Dockerfile` 和 `render.yaml`。
+
+1. 用 GitHub 帳號登入 https://render.com ，選 **New → Blueprint**，連到這個 repo。
+2. Render 會請你填兩個值：`TAVILY_API_KEY`（Tavily 金鑰）和 `BOOGLE_PASSWORD`（網站密碼，打開網站時要輸入；使用者名稱隨意）。
+3. 等它建置完成（第一次約 5～10 分鐘），就會得到一個 `https://boogle-xxxx.onrender.com` 的網址。之後每次合併進 `main` 都會自動重新部署。
+
+| 環境變數 | 用途 | 預設 |
+|---|---|---|
+| `TAVILY_API_KEY` | Tavily 金鑰 | （必填） |
+| `BOOGLE_PASSWORD` | 網站密碼；不設就不需要密碼 | 空 |
+| `BOOGLE_TAVILY_PER_HOUR` | 每個 IP 每小時最多幾次 Tavily 搜尋 | 20 |
+| `BOOGLE_TAVILY_PER_DAY` | 全站每天最多幾次 Tavily 搜尋 | 200 |
+
+注意：免費方案閒置 15 分鐘會睡著，下次打開要等約 1 分鐘，Demo 前先打開一次。部署版會擋住爬蟲去抓內部網路（`BOOGLE_BLOCK_PRIVATE_HOSTS=true`），每頁最多讀 1 MB、只讀網頁和文字。
+
 ### 計分規則
 
 搜尋字會拿來找網站（Tavily 模式）和計分；計分時程式還會自動補上一些詞。畫面上的「關鍵字」會列出實際用來計分的所有詞，紅色是扣分的詞。
