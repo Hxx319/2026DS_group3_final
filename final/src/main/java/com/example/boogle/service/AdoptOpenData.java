@@ -33,19 +33,65 @@ public final class AdoptOpenData {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
+    /**
+     * 縣市 → 開放資料的縣市代碼（animal_area_pkid）。新竹、嘉義有縣也有市，所以是兩個代碼。
+     * 用 HashMap 查，O(1)。代碼如果不對，查回來的動物不在這個縣市，fetch() 會改用備用做法，不會出錯。
+     */
+    static final Map<String, List<Integer>> AREA_CODES = new HashMap<>();
+    static {
+        Object[][] table = {
+                {"台北", 2}, {"新北", 3}, {"基隆", 4}, {"宜蘭", 5}, {"桃園", 6}, {"新竹", 7, 8}, {"苗栗", 9},
+                {"台中", 10}, {"彰化", 11}, {"南投", 12}, {"雲林", 13}, {"嘉義", 14, 15}, {"台南", 16},
+                {"高雄", 17}, {"屏東", 18}, {"花蓮", 19}, {"台東", 20}, {"澎湖", 21}, {"金門", 22}, {"連江", 23}};
+        for (Object[] row : table) {
+            List<Integer> codes = new ArrayList<>();
+            for (int i = 1; i < row.length; i++) codes.add((Integer) row[i]);
+            AREA_CODES.put((String) row[0], codes);
+        }
+    }
+    /** 指定縣市卻查不到時，最多再往後翻幾頁全國資料（每頁 TOP 筆）來找。 */
+    static final int MAX_PAGES = 3;
+
     /** 只找一種動物時只查那一種；出錯或抓不到時回傳空清單，不影響搜尋。 */
     public static List<Animal> fetch(HTMLHandler h, Set<Species> wanted) {
-        String url = API + "&$top=" + TOP;
+        return fetch(h, wanted, null);
+    }
+
+    /**
+     * 有指定縣市（例如「桃園領養狗」）時，只要那個縣市的動物：
+     *  1. 先用縣市代碼直接查（最快）
+     *  2. 查不到（代碼不對或 API 不支援）就翻全國資料前幾頁，自己挑出地址在那個縣市的
+     * 不先篩縣市的話，全國最新的 300 筆裡可能一隻桃園的都沒有，結果頁就沒有卡片。
+     */
+    public static List<Animal> fetch(HTMLHandler h, Set<Species> wanted, String city) {
+        String base = API + "&$top=" + TOP;
         if (wanted != null && wanted.size() == 1) {
             String kind = wanted.contains(Species.DOG) ? "狗" : "貓";
-            url += "&animal_kind=" + URLEncoder.encode(kind, StandardCharsets.UTF_8);
+            base += "&animal_kind=" + URLEncoder.encode(kind, StandardCharsets.UTF_8);
         }
         try {
-            return parse(h.getHTML(url));
+            if (city == null) return parse(h.getHTML(base));
+            List<Animal> found = new ArrayList<>();
+            for (int code : AREA_CODES.getOrDefault(city, List.of())) {
+                found.addAll(inCity(parse(h.getHTML(base + "&animal_area_pkid=" + code)), city));
+            }
+            for (int page = 0; found.isEmpty() && page < MAX_PAGES; page++) {
+                found.addAll(inCity(parse(h.getHTML(base + "&$skip=" + page * TOP)), city));
+            }
+            return found;
         } catch (RuntimeException e) {
             System.err.println("[開放資料失敗] " + e.getMessage());
             return new ArrayList<>();
         }
+    }
+
+    /** 只留下收容所在這個縣市的動物。 */
+    static List<Animal> inCity(List<Animal> animals, String city) {
+        List<Animal> kept = new ArrayList<>();
+        for (Animal a : animals) {
+            if (city.equals(a.getCity())) kept.add(a);
+        }
+        return kept;
     }
 
     /** JSON 陣列 → 動物清單。 */

@@ -72,6 +72,14 @@
             </div>
         </div>
 
+        <!-- 搜尋領養卻沒有符合的毛孩（例如這個縣市目前剛好沒有開放認養的狗） -->
+        <div th:if="${noAnimals}" class="notice" style="background:var(--brand-soft); color:var(--brand-dark);">
+            <svg th:replace="~{fragments :: paw}"></svg>
+            <span>目前沒有找到符合條件的毛孩卡片。可以到
+                <a href="https://www.pet.gov.tw/AnimalApp/AnnounceMent.aspx?PageType=Adopt" target="_blank" rel="noopener">全國動物收容管理系統</a>
+                查最新的認養公告，或看下面的領養平台。</span>
+        </div>
+
         <!-- 例外：查無結果 -->
         <div th:if="${#lists.isEmpty(report.ranking) and !unavailable}" class="message empty">
             <svg th:replace="~{fragments :: puppy('peek')}"></svg>

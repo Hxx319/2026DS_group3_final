@@ -56,4 +56,64 @@ class AdoptOpenDataTest {
         assertEquals("金門", animals.get(0).getCity());
         assertNull(animals.get(0).getPhoto());
     }
+
+    /** 假的下載器：記下要了哪些網址，依網址回傳寫好的 JSON。 */
+    static class RecordingHtml extends HTMLHandler {
+        final List<String> urls = new java.util.ArrayList<>();
+        final Map<String, String> replies = new HashMap<>();
+        @Override
+        public String getHTML(String url) {
+            urls.add(url);
+            for (Map.Entry<String, String> e : replies.entrySet()) {
+                if (url.contains(e.getKey())) return e.getValue();
+            }
+            return "[]";
+        }
+    }
+
+    private static final String TAOYUAN_DOG = "[{\"animal_status\":\"OPEN\",\"animal_kind\":\"狗\","
+            + "\"shelter_name\":\"桃園市動物保護教育園區\",\"shelter_address\":\"桃園市新屋區永興里3鄰藻律26號\"}]";
+
+    @Test
+    void cityIsAskedForByItsAreaCode() {
+        RecordingHtml h = new RecordingHtml();
+        h.replies.put("animal_area_pkid=6", TAOYUAN_DOG);
+        List<Animal> found = AdoptOpenData.fetch(h, java.util.EnumSet.of(com.example.boogle.bo.Species.DOG), "桃園");
+        assertEquals(1, found.size());
+        assertEquals("桃園", found.get(0).getCity());
+        assertEquals(1, h.urls.size());                              // 代碼查得到就不用翻頁
+        assertTrue(h.urls.get(0).contains("animal_area_pkid=6"));
+    }
+
+    @Test
+    void whenTheAreaCodeFindsNothingItPagesThroughAllData() {
+        RecordingHtml h = new RecordingHtml();                     // 代碼查回空的
+        AdoptOpenData.fetch(h, java.util.EnumSet.of(com.example.boogle.bo.Species.DOG), "桃園");
+        assertEquals(1 + AdoptOpenData.MAX_PAGES, h.urls.size());
+        assertTrue(h.urls.get(1).contains("$skip=0"));
+        assertTrue(h.urls.get(AdoptOpenData.MAX_PAGES).contains("$skip=" + (AdoptOpenData.MAX_PAGES - 1) * AdoptOpenData.TOP));
+    }
+
+    @Test
+    void hsinchuAndChiayiAskForCountyAndCity() {
+        RecordingHtml h = new RecordingHtml();
+        AdoptOpenData.fetch(h, null, "新竹");
+        assertTrue(h.urls.get(0).contains("animal_area_pkid=7"));
+        assertTrue(h.urls.get(1).contains("animal_area_pkid=8"));
+    }
+
+    @Test
+    void onlyAnimalsInTheCityAreKept() {
+        Animal taichung = AdoptOpenData.fromRecord(record("OPEN"));
+        assertEquals(List.of(taichung), AdoptOpenData.inCity(List.of(taichung), "台中"));
+        assertTrue(AdoptOpenData.inCity(List.of(taichung), "桃園").isEmpty());
+    }
+
+    @Test
+    void noCityMeansOneRequest() {
+        RecordingHtml h = new RecordingHtml();
+        AdoptOpenData.fetch(h, null);
+        assertEquals(1, h.urls.size());
+        assertTrue(!h.urls.get(0).contains("animal_area_pkid"));
+    }
 }
