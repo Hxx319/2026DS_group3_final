@@ -76,12 +76,14 @@ public final class AnimalRanker {
     }
 
     private static boolean speciesOk(Animal a, Set<Species> wanted) {
-        if (a.getSpecies() == null || wanted.size() != 1) return true;
+        if (wanted.size() != 1) return true;
+        if (a.getSpecies() == null) return false;        // 只找狗（或只找貓）時，不知道是什麼的不顯示
         Species s = "狗".equals(a.getSpecies()) ? Species.DOG : Species.CAT;
         return wanted.contains(s);
     }
 
     private static boolean cityOk(Animal a, String wantedCity) {
-        return wantedCity == null || a.getCity() == null || wantedCity.equals(a.getCity());
+        // 有指定縣市時，只顯示確定在那個縣市的；不知道在哪的不顯示
+        return wantedCity == null || wantedCity.equals(a.getCity());
     }
 }

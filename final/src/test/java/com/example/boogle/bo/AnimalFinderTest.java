@@ -70,4 +70,11 @@ class AnimalFinderTest {
             assertTrue(AnimalFinder.fromPage(html, "https://x.org/", "領養", "x").isEmpty(), html);
         }
     }
+
+    @Test
+    void speciesComesFromThePageAddressWhenTheCardDoesNotSay() {
+        assertEquals(" 狗", AnimalFinder.speciesWordsInUrl("https://www.pack.org.tw/dogs/brook"));
+        assertEquals(" 貓", AnimalFinder.speciesWordsInUrl("https://www.meetpets.org.tw/pets/cat"));
+        assertEquals("", AnimalFinder.speciesWordsInUrl("https://example.com/category/catalog"));
+    }
 }

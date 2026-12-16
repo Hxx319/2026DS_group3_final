@@ -48,6 +48,20 @@ public final class AnimalFinder {
             "已認養|已領養|已送養|已送出|找到家了|找到家囉|已找到(?:家|新家|主人)|已結案|助養|認養人數|\\d+\\s*人已");
     private static final Pattern FILE_NAME = Pattern.compile("(?i).*\\.(jpe?g|png|gif|webp)$");
 
+    /** 網址路徑裡的英文 dog(s)/puppy → 狗、cat(s)/kitten → 貓（整段比對，category 不算）。 */
+    static String speciesWordsInUrl(String url) {
+        if (url == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (String part : url.toLowerCase(java.util.Locale.ROOT).split("[^a-z]+")) {
+            switch (part) {
+                case "dog", "dogs", "puppy", "puppies" -> sb.append(" 狗");
+                case "cat", "cats", "kitten", "kittens" -> sb.append(" 貓");
+                default -> { }
+            }
+        }
+        return sb.toString();
+    }
+
     /** 從一頁 HTML 找動物。pageTitle、source 會一起放進計分文字（例如「領養狗狗 - 巴克幫」）。 */
     public static List<Animal> fromPage(String html, String pageUrl, String pageTitle, String source) {
         List<Animal> result = new ArrayList<>();
@@ -80,7 +94,8 @@ public final class AnimalFinder {
 
         URI base = toUri(pageUrl);
         String context = (pageTitle == null ? "" : pageTitle) + " " + (source == null ? "" : source);
-        Set<Species> pageSpecies = Species.mentionedIn(pageTitle);
+        // 卡片自己沒寫是狗是貓時，看這頁的標題和網址（例如 PACK 的 /dogs/、meetpets 的 /pets/cat）
+        Set<Species> pageSpecies = Species.mentionedIn((pageTitle == null ? "" : pageTitle) + " " + speciesWordsInUrl(pageUrl));
         for (List<HtmlDom.Node> group : groups.values()) {
             if (group.size() < MIN_GROUP) continue;
             for (HtmlDom.Node card : group) {
@@ -135,8 +150,10 @@ public final class AnimalFinder {
         String sex = SEX_MALE.matcher(text).find() ? "公" : SEX_FEMALE.matcher(text).find() ? "母" : null;
         Matcher age = AGE.matcher(text);
         City city = City.find(text);
+        // 計分文字補上種類（卡片上常只寫名字和年紀，補了「狗」「貓」才比對得到搜尋字）
         return new Animal(name, species, sex, age.find() ? age.group().replaceAll("\\s+", "") : null,
-                city == null ? null : city.getName(), photo, link, source, name + " " + text + " " + context);
+                city == null ? null : city.getName(), photo, link, source,
+                name + " " + text + " " + context + (species == null ? "" : " " + species));
     }
 
     /** 名字：連結的 title → 圖片 alt（不是檔名的話）→ class 有 name 的元素 → 標題標籤 → class 有 title 的元素 → 前 20 個字。 */
