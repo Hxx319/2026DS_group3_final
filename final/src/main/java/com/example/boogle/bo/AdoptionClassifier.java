@@ -1,6 +1,7 @@
 package com.example.boogle.bo;
 
 import java.util.regex.Matcher;
+import java.util.List;
 import java.util.regex.Pattern;
 
 /**
@@ -73,6 +74,40 @@ public final class AdoptionClassifier {
             if (k.getWeight() > 0 && GUIDE_INTENT.matcher(k.getName()).find()) return true;
         }
         return false;
+    }
+
+    /** 跟寵物、領養有關的詞（包含這些詞的搜尋字不算「題目字」）。 */
+    private static final Pattern PET_WORDS = Pattern.compile(
+            "領養|認養|送養|收養|收容|流浪|動物|中途|浪浪|寵物|毛孩|毛小孩|狗|犬|貓|喵|汪|購買|買賣|出售|販售|價格|犬舍|品種");
+    /** 領養意圖（和 AbstractCommand.ADOPTION_INTENT 相同）。 */
+    private static final Pattern ADOPTION_WORDS = Pattern.compile("領養|認養|送養|收養|收容|流浪|動物之家|中途|浪浪");
+
+    /**
+     * 題目字：使用者輸入、跟領養和貓狗都無關的詞，例如「咖啡」「iPhone」「疫苗」。
+     * 不算的：品種（柴犬）、縣市（台北）、領養和貓狗的詞、指南這類詞、負權重的詞。
+     */
+    public static List<String> topicWords(java.util.Collection<Keyword> keywords) {
+        List<String> words = new java.util.ArrayList<>();
+        for (Keyword k : keywords) {
+            String n = k.getName();
+            if (k.getWeight() <= 0 || k.isBreed() || k.isCity()) continue;
+            if (PET_WORDS.matcher(n).find() || GUIDE_INTENT.matcher(n).find()) continue;
+            if (Breed.find(n) != null || City.find(n) != null) continue;
+            words.add(n);
+        }
+        return words;
+    }
+
+    /**
+     * 只有題目字、沒有領養意圖（例如搜「咖啡」，不是「咖啡 領養」）：
+     * 這時改找「同時提到這個字和貓狗」的網頁——不補領養詞、領養頁不加分、文章不打折、不藏非領養網站。
+     */
+    public static boolean topicOnly(java.util.Collection<Keyword> keywords) {
+        if (topicWords(keywords).isEmpty()) return false;
+        for (Keyword k : keywords) {
+            if (k.getWeight() > 0 && ADOPTION_WORDS.matcher(k.getName()).find()) return false;
+        }
+        return true;
     }
 
     /** 這頁是不是文章（看標題和網址）。 */

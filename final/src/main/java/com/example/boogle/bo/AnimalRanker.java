@@ -19,14 +19,21 @@ import java.util.Set;
  *  - 搜尋字有縣市時，看得出在別的縣市的動物不列（看不出縣市的照常列）
  *  - 總分小於 0 的不列（例如寵物店）
  *  - 同一個來源最多 MAX_PER_SOURCE 隻，避免卡片被同一個網站洗版
+ *
+ * 分批：結果頁一次顯示 BATCH_SIZE 隻、按「換一批」換下一批。
+ * toBatches() 重新排順序，讓每一批同一個來源最多 MAX_PER_BATCH 隻（例如開放資料不會佔滿一整批）。
  */
 public final class AnimalRanker {
     private AnimalRanker() {}
 
-    /** 結果頁最多顯示幾隻。 */
-    public static final int TOP_K = 12;
+    /** 最多給結果頁幾隻（分成好幾批，按「換一批」輪流看）。 */
+    public static final int TOP_K = 50;
+    /** 一批幾隻。 */
+    public static final int BATCH_SIZE = 10;
     /** 同一個來源最多幾隻。 */
-    static final int MAX_PER_SOURCE = 6;
+    static final int MAX_PER_SOURCE = 25;
+    /** 一批裡同一個來源最多幾隻（做不到時才放寬）。 */
+    static final int MAX_PER_BATCH = 5;
 
     /** 分數高的排前面；同分時有照片的優先。 */
     static final Comparator<Animal> BETTER_FIRST = Comparator
@@ -61,7 +68,35 @@ public final class AnimalRanker {
             perSource.put(a.getSource(), used + 1);
             top.add(a);
         }
-        return top;
+        return toBatches(top);
+    }
+
+    /**
+     * 照分數排好的清單，重新排成一批一批：每一批從剩下的動物裡、依分數由高到低挑，
+     * 同一個來源在這一批已經有 MAX_PER_BATCH 隻就跳過；挑不滿時才放寬，用剩下分數最高的補。
+     * 所以第一批還是分數最高的那些，只是不會全部來自同一個網站。
+     */
+    static List<Animal> toBatches(List<Animal> sorted) {
+        List<Animal> rest = new ArrayList<>(sorted);
+        List<Animal> out = new ArrayList<>();
+        while (!rest.isEmpty()) {
+            Map<String, Integer> inBatch = new HashMap<>();
+            int size = 0;
+            for (java.util.Iterator<Animal> it = rest.iterator(); it.hasNext() && size < BATCH_SIZE; ) {
+                Animal a = it.next();
+                int n = inBatch.getOrDefault(a.getSource(), 0);
+                if (n >= MAX_PER_BATCH) continue;
+                inBatch.put(a.getSource(), n + 1);
+                out.add(a);
+                it.remove();
+                size++;
+            }
+            while (size < BATCH_SIZE && !rest.isEmpty()) {   // 放寬：來源不夠多時照分數補滿
+                out.add(rest.remove(0));
+                size++;
+            }
+        }
+        return out;
     }
 
     /** 每個關鍵字在動物文字裡出現幾次 × 權重（每個詞最多算 10 次）。 */

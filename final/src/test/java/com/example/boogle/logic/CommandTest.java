@@ -297,4 +297,20 @@ class CommandTest {
         assertEquals("流浪 動物 送養",
                 TavilySearchCommand.buildQuery(new Keyword("流浪 動物", 1.5), new Keyword("販售", -1), new Keyword("送養", 2)));
     }
+
+    @Test
+    void topicWordsFindTheWordWithCatsAndDogsInsteadOfAdoption() {
+        List<String> got = new ArrayList<>();
+        for (Keyword k : AbstractCommand.withAdoptionKeywords(new Keyword("咖啡", 1))) got.add(k.getName() + "×" + k.getWeight());
+        assertEquals(List.of("咖啡×3.0", "狗×" + Keyword.DEFAULT_WEIGHTS.getOrDefault("狗", 1.0),
+                "犬×" + Keyword.DEFAULT_WEIGHTS.getOrDefault("犬", 1.0), "貓×" + Keyword.DEFAULT_WEIGHTS.getOrDefault("貓", 1.0)), got);
+    }
+
+    @Test
+    void topicWordWithAnAdoptionWordIsAnAdoptionSearch() {
+        List<String> names = new ArrayList<>();
+        for (Keyword k : AbstractCommand.withAdoptionKeywords(new Keyword("咖啡", 1), new Keyword("領養", 1))) names.add(k.getName());
+        assertTrue(names.contains("送養"));
+        assertEquals(1.0, AbstractCommand.withAdoptionKeywords(new Keyword("咖啡", 1), new Keyword("領養", 1)).get(0).getWeight());
+    }
 }

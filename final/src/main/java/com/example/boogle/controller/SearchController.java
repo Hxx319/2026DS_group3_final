@@ -193,6 +193,19 @@ public class SearchController {
     }
 
     /** 結果頁要顯示的排名：先篩領養平台，再篩品種；記下各藏了幾個。 */
+    /** 哪些詞在所有網站都沒出現（「指定網站」裡找不到時，提示改用 Tavily）。 */
+    static List<String> missingEverywhere(List<Tree> trees, List<String> words) {
+        List<String> missing = new ArrayList<>();
+        for (String w : words) {
+            boolean found = false;
+            for (Tree t : trees) {
+                if (t.mentionCount(w) > 0) { found = true; break; }
+            }
+            if (!found) missing.add(w);
+        }
+        return missing;
+    }
+
     private static void addView(Report report, boolean onlyBreed, boolean showAll, Model model) {
         List<Tree> all = report.getRanking() == null ? new ArrayList<>() : report.getRanking();
         boolean guide = report.getKeywords() != null
@@ -202,7 +215,15 @@ public class SearchController {
         model.addAttribute("noAnimals", report.getAnimals().isEmpty() && report.getKeywords() != null
                 && report.getKeywords().stream().anyMatch(k -> k.getWeight() > 0
                         && k.getName().matches(".*(領養|認養|送養|收養|流浪|中途).*")));
-        List<Tree> platforms = adoptionPlatforms(all, showAll, guide);
+        // 搜「咖啡」這類跟領養無關的題目字：找「同時提到咖啡和貓狗」的網站，全部顯示、不藏，也不顯示毛孩卡片
+        boolean topic = report.getKeywords() != null
+                && com.example.boogle.bo.AdoptionClassifier.topicOnly(report.getKeywords());
+        List<String> topicWords = topic ? com.example.boogle.bo.AdoptionClassifier.topicWords(report.getKeywords()) : List.of();
+        model.addAttribute("topic", topic);
+        model.addAttribute("topicWords", topicWords);
+        model.addAttribute("topicMissing", topic ? missingEverywhere(all, topicWords) : List.of());
+        model.addAttribute("topicQuery", String.join(" ", topicWords) + " 狗 貓");
+        List<Tree> platforms = adoptionPlatforms(all, showAll || topic, guide);
         boolean noPlatform = platforms.isEmpty() && !all.isEmpty();
         if (noPlatform) platforms = all;                 // 一個都找不到：改成全部顯示，並在畫面上說明
         List<String> breeds = breedNames(report);

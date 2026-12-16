@@ -53,6 +53,12 @@
         .animal:hover { transform:translateY(-4px) rotate(-.5deg); box-shadow:0 10px 24px rgba(120,72,30,.18); }
         .animal .photo-box { position:relative; aspect-ratio:1/1; background:var(--brand-soft);
                              display:flex; align-items:center; justify-content:center; }
+        .animal.later { display:none; }
+        .batch-bar { display:inline-flex; align-items:center; gap:8px; margin-left:auto; }
+        .batch-bar button { padding:6px 14px; font-size:14px; }
+        .batch-bar .spin { display:inline-block; }
+        .batch-bar button.turning .spin { animation:turn .5s ease; }
+        @keyframes turn { from { transform:rotate(0); } to { transform:rotate(360deg); } }
         .animal .no-photo { display:flex; flex-direction:column; align-items:center; gap:6px;
                             color:#c9a27c; font-size:13px; font-weight:600; }
         .animal .no-photo .paw { width:34px; height:34px; opacity:.5; }

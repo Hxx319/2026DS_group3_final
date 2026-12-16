@@ -57,6 +57,19 @@ class PagesRenderTest {
     }
 
     @Test
+    void moreThanTenAnimalsComeInBatches() throws Exception {
+        String html = get("/search?q=" + q("領養"));               // 狗貓都找：假資料共 14 隻
+        assertTrue(html.contains("id=\"nextBatch\""), "超過 10 隻要有「換一批」按鈕");
+        assertTrue(html.contains("class=\"animal later\""), "第 11 隻以後先藏起來");
+    }
+
+    @Test
+    void tenOrFewerAnimalsHaveNoBatchButton() throws Exception {
+        String html = get("/search?q=" + q("領養 狗"));            // 只找狗：假資料 7 隻
+        assertTrue(!html.contains("id=\"nextBatch\""), "10 隻以內不需要「換一批」");
+    }
+
+    @Test
     void foreignSearchShowsWhatWasSearched() throws Exception {
         String html = get("/search?q=" + q("adopt cat"));
         assertTrue(html.contains("領養 貓"), "要提示 adopt cat 被當成 領養 貓 搜尋");
@@ -72,5 +85,11 @@ class PagesRenderTest {
     void comparePage() throws Exception {
         String html = get("/compare?q=" + q("領養 狗"));
         assertTrue(html.contains("Boogle 的排名"));
+    }
+
+    @Test
+    void unrelatedWordSearchesForItWithCatsAndDogs() throws Exception {
+        String html = get("/search?q=" + q("咖啡"));
+        assertTrue(html.contains("咖啡 狗 貓") || html.contains("跟領養沒有直接關係"), "要說明這次找的是咖啡＋貓狗");
     }
 }

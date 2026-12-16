@@ -55,10 +55,30 @@ class AnimalRankerTest {
     @Test
     void oneSourceCannotFillAllCards() {
         List<Animal> all = new ArrayList<>();
-        for (int i = 0; i < 10; i++) all.add(dog("A" + i, null, "同一個網站", "送養 送養"));
+        for (int i = 0; i < AnimalRanker.MAX_PER_SOURCE + 5; i++) all.add(dog("A" + i, null, "同一個網站", "送養 送養"));
         all.add(dog("B", null, "另一個網站", "送養"));
-        List<Animal> top = AnimalRanker.rank(all, List.of(new Keyword("送養", 2)), 12);
+        List<Animal> top = AnimalRanker.rank(all, List.of(new Keyword("送養", 2)), AnimalRanker.TOP_K);
         assertEquals(AnimalRanker.MAX_PER_SOURCE + 1, top.size());
         assertTrue(names(top).contains("B"));
+    }
+
+    @Test
+    void eachBatchMixesSources() {
+        List<Animal> sorted = new ArrayList<>();
+        for (int i = 0; i < 12; i++) sorted.add(dog("開放" + i, null, "開放資料", "狗"));
+        for (int i = 0; i < 4; i++) sorted.add(dog("PACK" + i, null, "PACK", "狗"));
+        List<Animal> out = AnimalRanker.toBatches(sorted);
+        assertEquals(16, out.size());
+        long packInFirst = out.subList(0, AnimalRanker.BATCH_SIZE).stream().filter(a -> a.getSource().equals("PACK")).count();
+        assertEquals(4L, packInFirst);                                   // 第一批不會被開放資料佔滿
+        assertEquals("開放0", out.get(0).getName());                    // 分數最高的還是排第一
+    }
+
+    @Test
+    void batchesAreFilledEvenWithOneSource() {
+        List<Animal> sorted = new ArrayList<>();
+        for (int i = 0; i < 13; i++) sorted.add(dog("A" + i, null, "只有一個來源", "狗"));
+        List<Animal> out = AnimalRanker.toBatches(sorted);
+        assertEquals(names(sorted), names(out));                        // 只有一個來源時照原順序
     }
 }
