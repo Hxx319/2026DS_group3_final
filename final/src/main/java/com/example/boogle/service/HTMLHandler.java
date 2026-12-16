@@ -34,12 +34,12 @@ import tools.jackson.databind.json.JsonMapper;
 public class HTMLHandler {
     /** 每頁的連線與讀取逾時（秒）。原本 10 秒，12/15 為了縮短搜尋時間改成 5 秒。 */
     public static final int TIMEOUT_SEC = 5;
-    /** 下載成功的網頁在快取保留多久（毫秒）。 */
-    static final long CACHE_TTL_MS = 10 * 60 * 1000L;
+    /** 下載成功的網頁在快取保留多久（毫秒）。12/16 從 10 分鐘改成 30 分鐘，搭配 Warmup 每 20 分鐘預先抓一次。 */
+    static final long CACHE_TTL_MS = 30 * 60 * 1000L;
     /** 下載失敗（空字串）在快取保留多久（毫秒）：短一點，網站恢復後下次搜尋就能重試。 */
     static final long FAILURE_TTL_MS = 60 * 1000L;
     /** 快取最多幾個網頁，避免記憶體無限增加。 */
-    static final int CACHE_MAX = 200;
+    static final int CACHE_MAX = 500;
     /** 每頁最多讀多少位元組；超過就截斷，避免巨大檔案把記憶體吃光。 */
     static final int MAX_BYTES = 1_000_000;
     /** 開放資料（JSON）比網頁大、也比較慢：另外給比較寬的逾時和大小上限，見 getData()。 */
