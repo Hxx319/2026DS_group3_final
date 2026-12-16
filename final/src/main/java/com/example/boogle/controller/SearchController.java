@@ -203,19 +203,34 @@ public class SearchController {
     /** 買賣的詞（和 AbstractCommand.COMMERCE_KEYWORDS 相同，不含負面意思的「價格」以外的詞）。 */
     static final List<String> SHOP_WORDS = List.of("購買", "買賣", "出售", "販售", "價格", "寵物店", "犬舍", "貓舍");
 
+    /** 真的在做買賣才會一直出現的詞（「價格」「購買」飼養指南也常寫，不算）。 */
+    static final List<String> STRONG_SHOP_WORDS = List.of("寵物店", "犬舍", "貓舍", "出售", "販售");
+    /** 標題像文章：飼養指南、介紹、心得。 */
+    static final java.util.regex.Pattern GUIDE_TITLE = java.util.regex.Pattern.compile(
+            "指南|教學|流程|須知|懶人包|攻略|如何|怎麼|好養|優缺點|缺點|新手|分析|介紹|心得|個性|飼養|百科|知識");
+    /** 新聞、論壇、部落格。 */
+    static final java.util.regex.Pattern NEWS_OR_FORUM = java.util.regex.Pattern.compile(
+            "news|/bbs/|ptt|dcard|blog|新聞|論壇|討論|部落格", java.util.regex.Pattern.CASE_INSENSITIVE);
+    /** 至少要出現幾次 STRONG_SHOP_WORDS。 */
+    static final int MIN_SHOP_HITS = 2;
+
     /**
-     * 有賣這些品種的網站：不是領養平台、有提到品種、也有提到買賣的詞。
+     * 有賣這些品種的網站：不是領養平台、不是文章／新聞／論壇、有提到品種、
+     * 而且「寵物店、犬舍、貓舍、出售、販售」合計至少 MIN_SHOP_HITS 次。
      * 依「提到品種的次數」由多到少排（品種提到越多，越可能真的在賣這個品種）。
      */
     static List<Tree> buySites(List<Tree> all, List<String> breeds) {
         List<Tree> shops = new ArrayList<>();
         Map<Tree, Integer> breedHits = new HashMap<>();
         for (Tree t : all) {
-            if (isAdoptionPlatform(t)) continue;
+            if (isAdoptionPlatform(t) || t.getRoot().isArticle()) continue;
+            String name = t.getName() == null ? "" : t.getName();
+            if (GUIDE_TITLE.matcher(name).find()) continue;
+            if (NEWS_OR_FORUM.matcher(t.getRoot().getUrl() + " " + name).find()) continue;
             int b = 0, shop = 0;
-            for (String name : breeds) b += t.mentionCount(name);
-            for (String w : SHOP_WORDS) shop += t.mentionCount(w);
-            if (b > 0 && shop > 0) {
+            for (String n : breeds) b += t.mentionCount(n);
+            for (String w : STRONG_SHOP_WORDS) shop += t.mentionCount(w);
+            if (b > 0 && shop >= MIN_SHOP_HITS) {
                 shops.add(t);
                 breedHits.put(t, b);
             }
