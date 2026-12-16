@@ -112,4 +112,18 @@ class PagesRenderTest {
         assertTrue(get("/").contains("boogleNearMe(this)"));
         assertTrue(get("/search?q=" + q("領養")).contains("boogleNearMe(this)"));
     }
+
+    @Test
+    void breedWithAdoptableAnimalsShowsCards() throws Exception {
+        String html = get("/search?q=" + q("柴犬"));               // 假資料有一隻柴柴
+        assertTrue(html.contains("〔假資料〕柴柴"));
+        assertTrue(!html.contains("目前沒有找到可以領養的"));
+    }
+
+    @Test
+    void breedWithoutAdoptableAnimalsPointsToShops() throws Exception {
+        String html = get("/search?q=" + q("英短"));               // 假資料沒有英短
+        assertTrue(html.contains("目前沒有找到可以領養的"));
+        assertTrue(html.contains("特定寵物業許可證字號"));
+    }
 }

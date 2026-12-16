@@ -156,14 +156,14 @@ class CommandTest {
         List<String> names = new ArrayList<>();
         for (Keyword k : r.getKeywords()) names.add(k.getName());
         assertEquals(List.of("台北領養狗", "台北", "狗", "犬", "送養", "動物之家", "收容", "流浪動物",
-                "購買", "買賣", "出售", "販售", "價格", "寵物店", "犬舍"), names);
+                "購買", "買賣", "出售", "販售", "價格", "寵物店", "犬舍", "貓舍"), names);
         assertTrue(r.getRanking().get(0).getScore() > 0);              // FakeHtml 的「狗 狗 送養」有算到分
     }
 
     @Test
     void userWeightWinsOverDefaultWeight() {
         List<Keyword> kws = AbstractCommand.withAdoptionKeywords(new Keyword("送養", 3));
-        assertEquals(14, kws.size());                                 // 沒提到狗或貓：狗、犬、貓都補，再加 7 個扣分詞
+        assertEquals(15, kws.size());                                 // 沒提到狗或貓：狗、犬、貓都補，再加 8 個扣分詞
         assertEquals("送養", kws.get(0).getName());
         assertEquals(3.0, kws.get(0).getWeight());
     }
@@ -173,7 +173,7 @@ class CommandTest {
         List<String> names = new ArrayList<>();
         for (Keyword k : AbstractCommand.withAdoptionKeywords(new Keyword("領養貓", 1))) names.add(k.getName());
         assertEquals(List.of("領養貓", "貓", "送養", "動物之家", "收容", "流浪動物",
-                "購買", "買賣", "出售", "販售", "價格", "寵物店", "犬舍"), names);
+                "購買", "買賣", "出售", "販售", "價格", "寵物店", "犬舍", "貓舍"), names);
     }
 
     @Test
@@ -329,5 +329,16 @@ class CommandTest {
         assertEquals("板橋領養狗×1.0 新北×4.0", describeCity(List.of(new Keyword("板橋領養狗", 1))));
         assertEquals("台北×4.0 信義區×1.0", describeCity(List.of(new Keyword("台北", 1), new Keyword("信義區", 1))));
         assertEquals(List.of("台北", "新北"), AbstractCommand.wantedCities(AbstractCommand.withCityKeywords(List.of(new Keyword("雙北", 1)))));
+    }
+
+    @Test
+    void breedSearchCountsShopWordsWithoutChangingScores() {
+        List<Keyword> kws = AbstractCommand.withAdoptionKeywords(new Keyword("柴犬", 1));
+        Keyword shop = kws.stream().filter(k -> k.getName().equals("犬舍")).findFirst().orElseThrow();
+        assertEquals(0.0, shop.getWeight());                         // 只數次數
+        assertTrue(new TestTavilyCommand(new FakeTavily()).includeOpenData(new Keyword("柴犬", 1)), "搜品種也要查開放資料");
+        Keyword adopt = AbstractCommand.withAdoptionKeywords(new Keyword("柴犬", 1), new Keyword("領養", 1)).stream()
+                .filter(k -> k.getName().equals("犬舍")).findFirst().orElseThrow();
+        assertEquals(AbstractCommand.COMMERCE_WEIGHT, adopt.getWeight());   // 說要領養時照樣扣分
     }
 }
