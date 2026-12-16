@@ -28,7 +28,7 @@ class AnimalRankerTest {
                 dog("米克斯", null, "a", "米克斯 送養"),                 // 2
                 dog("柴柴", null, "b", "柴柴 送養"),                     // 4 + 2 = 6
                 dog("小柴", null, "c", "柴犬 柴犬 送養 送養"));          // 8 + 4 = 12
-        assertEquals(List.of("小柴", "柴柴", "米克斯"), names(AnimalRanker.rank(all, kws, 12)));
+        assertEquals(List.of("小柴", "柴柴"), names(AnimalRanker.rank(all, kws, 12)));   // 搜柴犬：米克斯不列
         assertEquals(12.0, AnimalRanker.rank(all, kws, 1).get(0).getScore(), 1e-9);
     }
 
@@ -99,5 +99,13 @@ class AnimalRankerTest {
         Animal kaohsiung = dog("高雄狗", "高雄", "s", "狗");
         List<Keyword> kws = List.of(new Keyword("狗", 1), Keyword.city(City.find("台北"), 4), Keyword.city(City.find("新北"), 4));
         assertEquals(Set.of("台北狗", "新北狗"), Set.copyOf(names(AnimalRanker.rank(List.of(taipei, newTaipei, kaohsiung), kws, 12))));
+    }
+
+    @Test
+    void breedSearchesOnlyShowThatBreed() {
+        Animal shiba = dog("小柴", null, "s", "狗 柴犬 2歲");
+        Animal mix = dog("小黃", null, "s", "狗 混種");
+        Keyword breed = Keyword.breed(Breed.find("柴犬"), Keyword.BREED_WEIGHT);
+        assertEquals(List.of("小柴"), names(AnimalRanker.rank(List.of(shiba, mix), List.of(breed, new Keyword("狗", 1)), 12)));
     }
 }

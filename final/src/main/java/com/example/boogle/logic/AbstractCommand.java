@@ -92,7 +92,7 @@ public abstract class AbstractCommand {
      * 買賣寵物的詞，搜尋領養時以負權重扣分：找領養的人不想看到寵物店和犬舍。
      * 每個詞一頁最多算 10 次（Keyword.MAX_COUNTED），所以一頁最多扣 7 × 10 × 2 = 140 分。
      */
-    static final List<String> COMMERCE_KEYWORDS = List.of("購買", "買賣", "出售", "販售", "價格", "寵物店", "犬舍");
+    static final List<String> COMMERCE_KEYWORDS = List.of("購買", "買賣", "出售", "販售", "價格", "寵物店", "犬舍", "貓舍");
     /** 買賣寵物的詞的權重。 */
     static final double COMMERCE_WEIGHT = -2.0;
 
@@ -161,7 +161,13 @@ public abstract class AbstractCommand {
 
     /** 是否查開放資料；預設在搜尋領養時查。 */
     protected boolean includeOpenData(Keyword... keywords) {
-        return wantsAdoption(keywords);
+        // 搜品種也查：要先看有沒有可以領養的柴犬，沒有才列可以購買的網站
+        return wantsAdoption(keywords) || hasBreed(withBreedKeywords(keywords));
+    }
+
+    static boolean hasBreed(List<Keyword> keywords) {
+        for (Keyword k : keywords) if (k.isBreed() && k.getWeight() > 0) return true;
+        return false;
     }
 
 
@@ -190,6 +196,12 @@ public abstract class AbstractCommand {
         if (wantsAdoption(keywords)) {
             for (String name : COMMERCE_KEYWORDS) {
                 if (names.add(name)) result.add(new Keyword(name, COMMERCE_WEIGHT));
+            }
+        } else if (hasBreed(result)) {
+            // 搜品種但沒說要領養（例如「柴犬」）：買賣的詞只拿來數次數（權重 0、不影響分數），
+            // 沒有可以領養的柴犬時，結果頁才知道哪些網站是在賣柴犬的
+            for (String name : COMMERCE_KEYWORDS) {
+                if (names.add(name)) result.add(new Keyword(name, 0));
             }
         }
         return result;

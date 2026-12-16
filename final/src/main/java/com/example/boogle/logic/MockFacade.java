@@ -55,7 +55,7 @@ public class MockFacade extends Facade {
         original.add(new Seed("〔假資料〕台灣善牧（認養專區）", "https://www.goodshepherd.org.tw/contents/project_ct?page=1&p_id=2"));
         original.add(new Seed("〔假資料〕全國動物收容系統（認養公告）", "https://www.pet.gov.tw/AnimalApp/AnnounceMent.aspx?PageType=Adopt"));
 
-        List<Keyword> kws = new ArrayList<>(List.of(keywords));
+        List<Keyword> kws = new ArrayList<>(AbstractCommand.withBreedKeywords(keywords));   // 品種詞（柴犬）跟真的搜尋一樣
         // 假的動物卡片（沒有照片，畫面上會顯示 Q 版小狗），一樣用關鍵字權重排名
         List<Animal> animals = new ArrayList<>();
         animals.add(new Animal("〔假資料〕小橘", "貓", "公", "幼年", "台北", null, "https://www.pet.gov.tw/", null, "領養 送養 貓 台北"));

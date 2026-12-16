@@ -112,4 +112,12 @@ class SearchControllerTest {
         assertEquals(List.of(), SearchController.missingEverywhere(List.of(cafe, other), List.of("咖啡")));
         assertEquals(List.of("咖啡"), SearchController.missingEverywhere(List.of(other), List.of("咖啡")));
     }
+
+    @Test
+    void buySitesMentionTheBreedAndSelling() {
+        List<Keyword> kws = List.of(new Keyword("柴犬", 4), new Keyword("犬舍", 0), new Keyword("送養", 2));
+        Tree shop = site("http://shop/柴犬犬舍柴犬", kws);
+        Tree noBreed = site("http://other/犬舍", kws);
+        assertEquals(List.of(shop), SearchController.buySites(List.of(shop, noBreed), List.of("柴犬")));
+    }
 }
