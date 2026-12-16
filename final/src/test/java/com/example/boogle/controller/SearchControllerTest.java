@@ -103,4 +103,13 @@ class SearchControllerTest {
         for (Keyword k : ks) out.add(k.getName());
         return out;
     }
+
+    @Test
+    void wordsMissingFromEverySiteAreReported() {
+        List<Keyword> kws = List.of(new Keyword("咖啡", 3));
+        Tree cafe = site("http://a/貓咪咖啡", kws);
+        Tree other = site("http://b/送養", kws);
+        assertEquals(List.of(), SearchController.missingEverywhere(List.of(cafe, other), List.of("咖啡")));
+        assertEquals(List.of("咖啡"), SearchController.missingEverywhere(List.of(other), List.of("咖啡")));
+    }
 }

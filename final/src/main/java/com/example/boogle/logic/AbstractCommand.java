@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.example.boogle.bo.BoManager;
+import com.example.boogle.bo.AdoptionClassifier;
 import com.example.boogle.bo.Animal;
 import com.example.boogle.bo.AnimalRanker;
 import com.example.boogle.bo.Breed;
@@ -173,9 +174,14 @@ public abstract class AbstractCommand {
      */
     static List<Keyword> withAdoptionKeywords(Keyword... keywords) {
         List<Keyword> result = withCityKeywords(withBreedKeywords(keywords));
+        boolean topic = AdoptionClassifier.topicOnly(result);
+        if (topic) result = boostTopicWords(result);
         Set<String> names = new HashSet<>();
         for (Keyword k : result) names.add(k.getName());
-        for (String name : adoptionKeywordsFor(Species.wantedBy(result))) {
+        Set<Species> wanted = Species.wantedBy(result);
+        // 搜「咖啡」這類題目字：只補貓狗的詞，不補送養、收容…（要找的是「咖啡＋貓狗」，不是領養平台）
+        List<String> extra = topic ? speciesKeywordsFor(wanted) : adoptionKeywordsFor(wanted);
+        for (String name : extra) {
             if (names.add(name)) {
                 result.add(new Keyword(name, Keyword.DEFAULT_WEIGHTS.getOrDefault(name, 1.0)));
             }
@@ -250,6 +256,27 @@ public abstract class AbstractCommand {
     }
 
     /** 依要找的物種決定補哪些詞：只找貓就不加「狗、犬」，只找狗就不加「貓」，都沒提到就兩種都加。 */
+    /** 題目字的權重乘幾倍：讓「有提到咖啡」比「狗出現很多次」重要。 */
+    static final double TOPIC_BOOST = 3.0;
+
+    /** 題目字權重 × TOPIC_BOOST，其他不變。 */
+    static List<Keyword> boostTopicWords(List<Keyword> keywords) {
+        Set<String> topic = new HashSet<>(AdoptionClassifier.topicWords(keywords));
+        List<Keyword> result = new ArrayList<>();
+        for (Keyword k : keywords) {
+            result.add(topic.contains(k.getName()) ? new Keyword(k.getName(), k.getWeight() * TOPIC_BOOST) : k);
+        }
+        return result;
+    }
+
+    /** 只有貓狗的詞（題目字搜尋用）。 */
+    static List<String> speciesKeywordsFor(Set<Species> wanted) {
+        List<String> names = new ArrayList<>();
+        if (wanted.contains(Species.DOG)) names.addAll(DOG_KEYWORDS);
+        if (wanted.contains(Species.CAT)) names.addAll(CAT_KEYWORDS);
+        return names;
+    }
+
     static List<String> adoptionKeywordsFor(Set<Species> wanted) {
         List<String> names = new ArrayList<>();
         if (wanted.contains(Species.DOG)) names.addAll(DOG_KEYWORDS);

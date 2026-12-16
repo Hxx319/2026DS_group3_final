@@ -47,7 +47,7 @@
         </div>
 
         <!-- 可以領養的動物：搜尋到的網站裡的動物清單＋農業部開放資料，依關鍵字權重排名 -->
-        <div th:unless="${#lists.isEmpty(report.animals)}">
+        <div th:unless="${#lists.isEmpty(report.animals) or topic}">
             <h3><svg th:replace="~{fragments :: puppy('')}"></svg>可以領養的毛孩
                 <span class="meta" style="font-weight:normal; font-size:14px; margin:0;">依關鍵字權重排序，前 <span th:text="${#lists.size(report.animals)}"></span> 名</span>
             </h3>
@@ -70,6 +70,17 @@
             <div class="meta" style="margin-top:-14px;">
                 資料即時取自搜尋到的網站與農業部動物認領養開放資料；是否仍可領養，請以原網站或收容所公告為準。
             </div>
+        </div>
+
+        <!-- 搜「咖啡」這類跟領養無關的字：說明這次找的是什麼；指定網站裡都沒提到時，提供一鍵改用 Tavily -->
+        <div th:if="${topic}" class="notice" style="background:#eef3fb; color:#2a4d7a;">
+            <svg th:replace="~{fragments :: paw}"></svg>
+            <span th:if="${#lists.isEmpty(topicMissing)}">「<b th:text="${#strings.listJoin(topicWords, '、')}"></b>」跟領養沒有直接關係，
+                這次找的是同時提到它和貓狗的網站（不只領養平台）。</span>
+            <span th:unless="${#lists.isEmpty(topicMissing)}">這些網站都沒有提到「<b th:text="${#strings.listJoin(topicMissing, '、')}"></b>」。
+                <a th:if="${mode != 'T'}" th:href="@{/search(q=${topicQuery}, mode='T')}" data-loading="true">
+                    用 Tavily 找「<span th:text="${topicQuery}"></span>」 →</a>
+                <span th:if="${mode == 'T'}">換個說法，或在後面加上「狗」「貓」試試。</span></span>
         </div>
 
         <!-- 搜尋領養卻沒有符合的毛孩（例如這個縣市目前剛好沒有開放認養的狗） -->

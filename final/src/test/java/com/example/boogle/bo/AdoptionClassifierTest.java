@@ -52,4 +52,20 @@ class AdoptionClassifierTest {
                 "狗狗出售，也有文章介紹認養"));
         assertEquals(0, AdoptionClassifier.classify("狗狗用品", "https://example.org/", "飼料 玩具"));
     }
+
+    @Test
+    void topicWordsAreTheOnesUnrelatedToPetsAndAdoption() {
+        java.util.List<Keyword> kws = java.util.List.of(new Keyword("咖啡", 1), new Keyword("領養", 1), new Keyword("柴犬", 1),
+                new Keyword("台北", 1), new Keyword("指南", 1), new Keyword("狗", 1), new Keyword("iPhone", -1));
+        assertEquals(java.util.List.of("咖啡"), AdoptionClassifier.topicWords(kws));
+    }
+
+    @Test
+    void topicOnlyWhenThereIsNoAdoptionWord() {
+        assertTrue(AdoptionClassifier.topicOnly(java.util.List.of(new Keyword("咖啡", 1))));
+        assertTrue(AdoptionClassifier.topicOnly(java.util.List.of(new Keyword("疫苗", 1), new Keyword("貓", 1))));
+        assertFalse(AdoptionClassifier.topicOnly(java.util.List.of(new Keyword("咖啡", 1), new Keyword("領養", 1))));
+        assertFalse(AdoptionClassifier.topicOnly(java.util.List.of(new Keyword("狗", 1))));
+        assertFalse(AdoptionClassifier.topicOnly(java.util.List.of(new Keyword("柴犬", 1))));
+    }
 }
