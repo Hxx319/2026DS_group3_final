@@ -94,34 +94,13 @@
                 <span th:if="${mode == 'T'}">換個說法，或在後面加上「狗」「貓」試試。</span></span>
         </div>
 
-        <!-- 搜品種卻沒有可以領養的：改列出有賣這個品種的網站 -->
-        <div th:if="${breedNoAdopt}">
-            <div class="notice" style="background:#fff6e5; color:#8a5a00;">
-                <svg th:replace="~{fragments :: paw}"></svg>
-                <span>目前沒有找到可以領養的「<b th:text="${#strings.listJoin(breeds, '、')}"></b>」。
-                    想用買的話，下面是有賣的網站；選擇業者前，建議先確認對方有沒有「特定寵物業許可證字號」。</span>
-            </div>
-            <h3 th:unless="${#lists.isEmpty(buySites)}"><svg th:replace="~{fragments :: puppy('choco')}"></svg>可以購買的網站</h3>
-            <div class="results" th:unless="${#lists.isEmpty(buySites)}" style="margin-bottom:22px;">
-                <table>
-                    <tr th:each="shop : ${buySites}">
-                        <td>
-                            <a th:href="${shop.bestPage().url}" th:text="${shop.name}" target="_blank" rel="noopener"></a>
-                            <div class="url" th:text="${shop.root.url}"></div>
-                            <div class="meta" style="margin:2px 0 0;">
-                                <!-- th:if 比 th:with 先執行，所以這裡直接呼叫 mentionCount，不用變數 -->
-                                <span th:each="b : ${breeds}" th:if="${shop.mentionCount(b) > 0}"
-                                      class="breed-hit" th:text="'提到' + ${b} + ' ' + ${shop.mentionCount(b)} + ' 次　'"></span>
-                            </div>
-                        </td>
-                    </tr>
-                </table>
-            </div>
-            <div class="notice" th:if="${#lists.isEmpty(buySites)}" style="background:#fff6e5; color:#8a5a00;">
-                <span>這次的網站裡也沒有找到在賣的（飼養指南、新聞、論壇不算）。
-                    <a th:href="@{/search(q=${buyQuery}, mode='T')}" data-loading="true">
-                        用 Tavily 找「<span th:text="${buyQuery}"></span>」 →</a></span>
-            </div>
+        <!-- 搜品種卻沒有可以領養的：提示去全國動物收容管理系統看，或改看米克斯 -->
+        <div th:if="${breedNoAdopt}" class="notice" style="background:var(--brand-soft); color:var(--brand-dark);">
+            <svg th:replace="~{fragments :: paw}"></svg>
+            <span>目前沒有找到可以領養的「<b th:text="${#strings.listJoin(breeds, '、')}"></b>」。可以到
+                <a href="https://www.pet.gov.tw/AnimalApp/AnnounceMent.aspx?PageType=Adopt" target="_blank" rel="noopener">全國動物收容管理系統</a>
+                看最新的認養公告，或改看
+                <a th:href="@{/search(q='米克斯 領養', mode=${mode != null ? mode : 'S'})}" data-loading="true">米克斯</a>，牠們一樣很可愛。</span>
         </div>
 
         <!-- 搜尋領養卻沒有符合的毛孩（例如這個縣市目前剛好沒有開放認養的狗） -->
