@@ -54,8 +54,19 @@ class PagesRenderTest {
         assertTrue(html.contains("可以領養的毛孩"));
         assertTrue(html.contains("〔假資料〕黑糖"));
         assertTrue(html.contains("網站排名"));
-        assertTrue(html.contains("換一批"), "超過 10 隻要有「換一批」");
+    }
+
+    @Test
+    void moreThanTenAnimalsComeInBatches() throws Exception {
+        String html = get("/search?q=" + q("領養"));               // 狗貓都找：假資料共 14 隻
+        assertTrue(html.contains("id=\"nextBatch\""), "超過 10 隻要有「換一批」按鈕");
         assertTrue(html.contains("class=\"animal later\""), "第 11 隻以後先藏起來");
+    }
+
+    @Test
+    void tenOrFewerAnimalsHaveNoBatchButton() throws Exception {
+        String html = get("/search?q=" + q("領養 狗"));            // 只找狗：假資料 7 隻
+        assertTrue(!html.contains("id=\"nextBatch\""), "10 隻以內不需要「換一批」");
     }
 
     @Test
