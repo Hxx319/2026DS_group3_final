@@ -66,4 +66,31 @@ class LangTest {
         assertEquals("台中 領養 柴犬", Lang.toChinese("台中 adopt shiba"));
         assertEquals("高雄 領養 貓", Lang.toChinese("kaohsiung 领养 猫"));
     }
+
+    @Test
+    void emoji() {
+        assertEquals("狗", Lang.toChinese("🐶"));
+        assertEquals("台北 領養 貓", Lang.toChinese("台北 領養 🐱"));
+        assertEquals("狗 領養", Lang.toChinese("🐕‍🦺領養"));               // 服務犬（ZWJ 組合）
+        assertEquals("黑色 貓", Lang.toChinese("🐈‍⬛"));                    // 黑貓（ZWJ 組合）
+        assertEquals("領養 狗", Lang.toChinese("領養 🐶❤️✨"));             // 對不到的 emoji 拿掉
+        assertEquals("", Lang.toChinese("❤️"));
+        assertTrue(Lang.changes("🐶"));
+    }
+
+    @Test
+    void colourEmojiBecomeCoatColours() {
+        assertEquals("黑色 貓", Lang.toChinese("🖤🐱"));
+        assertEquals("橘色 貓 領養", Lang.toChinese("🧡🐱 領養"));
+        assertEquals("白色 狗", Lang.toChinese("🤍🐶"));
+        assertEquals("咖啡色 狗", Lang.toChinese("🟤🐕"));
+        assertEquals("領養 狗", Lang.toChinese("領養 🐶❤️"));               // 紅心只是裝飾，拿掉
+    }
+
+    @Test
+    void specificDogEmojiKeepTheirMeaning() {
+        assertEquals("貴賓 狗 領養", Lang.toChinese("🐩 領養"));
+        assertEquals("導盲犬 領養", Lang.toChinese("🦮 領養"));
+        assertEquals("狗", Lang.toChinese("🐕‍🦺"));
+    }
 }

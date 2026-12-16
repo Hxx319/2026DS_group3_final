@@ -68,4 +68,10 @@ class AdoptionClassifierTest {
         assertFalse(AdoptionClassifier.topicOnly(java.util.List.of(new Keyword("狗", 1))));
         assertFalse(AdoptionClassifier.topicOnly(java.util.List.of(new Keyword("柴犬", 1))));
     }
+
+    @Test
+    void coatColoursAreNotTopicWords() {
+        assertFalse(AdoptionClassifier.topicOnly(java.util.List.of(new Keyword("黑色", 1), new Keyword("貓", 1))));
+        assertFalse(AdoptionClassifier.topicOnly(java.util.List.of(new Keyword("橘色", 1))));
+    }
 }
