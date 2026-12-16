@@ -42,6 +42,9 @@ public class HTMLHandler {
     static final int CACHE_MAX = 200;
     /** 每頁最多讀多少位元組；超過就截斷，避免巨大檔案把記憶體吃光。 */
     static final int MAX_BYTES = 1_000_000;
+    /** 開放資料（JSON）比網頁大、也比較慢：另外給比較寬的逾時和大小上限，見 getData()。 */
+    public static final int DATA_TIMEOUT_SEC = 12;
+    static final int DATA_MAX_BYTES = 5_000_000;
     /** 最多跟隨幾次轉址。 */
     static final int MAX_REDIRECTS = 5;
 
@@ -129,6 +132,15 @@ public class HTMLHandler {
 
     /** 相同 URL 在快取有效期間只下載一次；失敗也快取 1 分鐘，避免同一次搜尋反覆等待逾時。 */
     public String getHTML(String url) {
+        return get(url, TIMEOUT_SEC, MAX_BYTES);
+    }
+
+    /** 下載開放資料這類比較大的 JSON：逾時 DATA_TIMEOUT_SEC 秒、最多 DATA_MAX_BYTES；一樣有快取和安全檢查。 */
+    public String getData(String url) {
+        return get(url, DATA_TIMEOUT_SEC, DATA_MAX_BYTES);
+    }
+
+    private String get(String url, int timeoutSec, int maxBytes) {
         if (url == null || url.isBlank()) return "";
         final String key;
         try {
@@ -145,7 +157,7 @@ public class HTMLHandler {
             // 由這個執行緒負責下載；其他要同一網址的執行緒等它的結果
             String html = "";
             try {
-                html = download(key);
+                html = download(key, timeoutSec, maxBytes);
             } finally {
                 mine.expiresAt = System.currentTimeMillis() + (html.isEmpty() ? FAILURE_TTL_MS : CACHE_TTL_MS);
                 mine.html.complete(html);
@@ -191,12 +203,12 @@ public class HTMLHandler {
         if (CACHE.size() > CACHE_MAX) CACHE.clear();
     }
 
-    private String download(String url) {
+    private String download(String url, int timeoutSec, int maxBytes) {
         try {
             URI target = URI.create(url);
             for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
                 HttpRequest request = HttpRequest.newBuilder(target)
-                        .timeout(Duration.ofSeconds(TIMEOUT_SEC))
+                        .timeout(Duration.ofSeconds(timeoutSec))
                         .header("User-Agent", "Boogle/1.0 (adoption search crawler)")
                         .header("Accept", "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.1")
                         .GET().build();
@@ -215,7 +227,7 @@ public class HTMLHandler {
                     if (status < 200 || status >= 300) return "";
                     String contentType = response.headers().firstValue("Content-Type").orElse("");
                     if (!isTextType(contentType)) return "";            // 圖片、影片、壓縮檔…不讀
-                    byte[] bytes = body.readNBytes(MAX_BYTES);            // 最多讀 MAX_BYTES
+                    byte[] bytes = body.readNBytes(maxBytes);             // 最多讀 maxBytes
                     return new String(bytes, detectCharset(contentType, bytes));
                 }
             }

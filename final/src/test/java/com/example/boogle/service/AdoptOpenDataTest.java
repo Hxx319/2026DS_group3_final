@@ -62,7 +62,7 @@ class AdoptOpenDataTest {
         final List<String> urls = new java.util.ArrayList<>();
         final Map<String, String> replies = new HashMap<>();
         @Override
-        public String getHTML(String url) {
+        public String getData(String url) {
             urls.add(url);
             for (Map.Entry<String, String> e : replies.entrySet()) {
                 if (url.contains(e.getKey())) return e.getValue();
@@ -83,6 +83,15 @@ class AdoptOpenDataTest {
         assertEquals("桃園", found.get(0).getCity());
         assertEquals(1, h.urls.size());                              // 代碼查得到就不用翻頁
         assertTrue(h.urls.get(0).contains("animal_area_pkid=6"));
+    }
+
+    @Test
+    void whenTheApiDoesNotAnswerItStopsPaging() {
+        RecordingHtml h = new RecordingHtml();
+        h.replies.put("animal_area_pkid", "");                       // 縣市代碼那次沒回應
+        h.replies.put("$skip=0", "");                                // 全國第一頁也沒回應 → 不再翻頁
+        AdoptOpenData.fetch(h, null, "桃園");
+        assertEquals(2, h.urls.size());
     }
 
     @Test

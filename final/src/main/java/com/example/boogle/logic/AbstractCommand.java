@@ -50,6 +50,8 @@ public abstract class AbstractCommand {
      * HTMLHandler 每頁 5 秒逾時，子頁同時下載，一個網站正常情況下 10 秒內就能建完。
      */
     public static final int BUILD_TIMEOUT_SEC = 25;
+    /** 網站都建完之後，最多再等開放資料幾秒。 */
+    static final int OPEN_DATA_WAIT_SEC = 15;
 
     /**
      * 全程式共用一個執行緒池，不必每次搜尋都重新建立執行緒。
@@ -131,8 +133,13 @@ public abstract class AbstractCommand {
         List<Animal> animals = new ArrayList<>();
         for (Tree t : ranking) animals.addAll(t.getAnimals());   // 建樹時各頁已經找好
         try {
-            animals.addAll(openDataJob.join());
-        } catch (RuntimeException e) {
+            // 開放資料最多再等 OPEN_DATA_WAIT_SEC 秒；太慢就先顯示其他結果，不讓整個搜尋卡住
+            animals.addAll(openDataJob.get(OPEN_DATA_WAIT_SEC, TimeUnit.SECONDS));
+        } catch (java.util.concurrent.TimeoutException e) {
+            System.err.println("[開放資料] 超過 " + OPEN_DATA_WAIT_SEC + " 秒，這次先不顯示開放資料的動物");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (java.util.concurrent.ExecutionException | RuntimeException e) {
             System.err.println("[開放資料失敗] " + e.getMessage());
         }
         List<Animal> topAnimals = AnimalRanker.rank(animals, kws, AnimalRanker.TOP_K);

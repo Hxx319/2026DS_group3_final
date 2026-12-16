@@ -26,8 +26,8 @@ public final class AdoptOpenData {
     private AdoptOpenData() {}
 
     static final String API = "https://data.moa.gov.tw/Service/OpenData/TransService.aspx?UnitId=QcbUEzN6E6DL";
-    /** 一次最多取幾筆（最新的在前面）。 */
-    static final int TOP = 300;
+    /** 一次最多取幾筆（最新的在前面）。12/16 從 300 降到 100：回應小、比較快，也不會超過大小上限被截斷。 */
+    static final int TOP = 100;
     /** 卡片連到的查詢頁。 */
     public static final String SEARCH_PAGE = "https://www.pet.gov.tw/AnimalApp/AnnounceMent.aspx?PageType=Adopt";
 
@@ -70,19 +70,36 @@ public final class AdoptOpenData {
             base += "&animal_kind=" + URLEncoder.encode(kind, StandardCharsets.UTF_8);
         }
         try {
-            if (city == null) return parse(h.getHTML(base));
+            if (city == null) return log(parse(download(h, base)), "全國", wanted);
             List<Animal> found = new ArrayList<>();
             for (int code : AREA_CODES.getOrDefault(city, List.of())) {
-                found.addAll(inCity(parse(h.getHTML(base + "&animal_area_pkid=" + code)), city));
+                found.addAll(inCity(parse(download(h, base + "&animal_area_pkid=" + code)), city));
             }
             for (int page = 0; found.isEmpty() && page < MAX_PAGES; page++) {
-                found.addAll(inCity(parse(h.getHTML(base + "&$skip=" + page * TOP)), city));
+                String json = download(h, base + "&$skip=" + page * TOP);
+                if (json.isEmpty()) break;                        // 連不上就不用再翻頁
+                found.addAll(inCity(parse(json), city));
             }
-            return found;
+            return log(found, city, wanted);
         } catch (RuntimeException e) {
             System.err.println("[開放資料失敗] " + e.getMessage());
             return new ArrayList<>();
         }
+    }
+
+    /** 下載一頁；沒有回應（逾時、被擋、網址錯）時在終端機留一行紀錄，方便找問題。 */
+    private static String download(HTMLHandler h, String url) {
+        String json = h.getData(url);
+        if (json == null || json.isEmpty()) {
+            System.err.println("[開放資料] 沒有回應（逾時、被擋或連不上）：" + url);
+            return "";
+        }
+        return json;
+    }
+
+    private static List<Animal> log(List<Animal> animals, String where, Set<Species> wanted) {
+        System.out.println("[開放資料] " + where + " " + (wanted == null ? "" : wanted) + "：找到 " + animals.size() + " 隻待認養");
+        return animals;
     }
 
     /** 只留下收容所在這個縣市的動物。 */
