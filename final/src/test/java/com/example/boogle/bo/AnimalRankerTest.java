@@ -40,7 +40,16 @@ class AnimalRankerTest {
         Animal shop = dog("店狗", null, "s", "狗 價格 價格");
         Animal taichung = dog("台中狗", "台中", "s", "狗 台中");
         List<String> got = names(AnimalRanker.rank(List.of(cat, taipei, unknownCity, shop, taichung), kws, 12));
-        assertEquals(List.of("台中狗", "某狗"), got);
+        assertEquals(List.of("台中狗"), got);          // 不知道在哪個縣市的「某狗」也不顯示
+    }
+
+    @Test
+    void unknownSpeciesIsHiddenWhenOneSpeciesIsWanted() {
+        Animal unknown = new Animal("布魯克", null, "公", "9歲", null, null, "https://x/b", "PACK", "布魯克 公 9歲");
+        Animal cat = new Animal("咪咪", "貓", "母", null, null, null, "https://x/c", "s", "貓");
+        assertEquals(List.of("咪咪"), names(AnimalRanker.rank(List.of(unknown, cat), List.of(new Keyword("貓", 1)), 12)));
+        // 狗貓都找（或都沒寫）時照樣顯示
+        assertEquals(2, AnimalRanker.rank(List.of(unknown, cat), List.of(new Keyword("領養", 1)), 12).size());
     }
 
     @Test
