@@ -91,9 +91,9 @@ public final class AdoptOpenData {
                 }
             }
             for (int page = 0; found.isEmpty() && page < MAX_PAGES; page++) {
-                String json = download(h, base + "&$skip=" + page * TOP);
-                if (json.isEmpty()) break;                        // 連不上就不用再翻頁
-                found.addAll(inCity(parse(json), cities));
+                Page p = download(h, base + "&$skip=" + page * TOP);
+                if (p.json().isEmpty()) break;                    // 連不上就不用再翻頁
+                found.addAll(inCity(parse(p), cities));
             }
             return log(found, String.join("、", cities), wanted);
         } catch (RuntimeException e) {
@@ -103,13 +103,70 @@ public final class AdoptOpenData {
     }
 
     /** 下載一頁；沒有回應（逾時、被擋、網址錯）時在終端機留一行紀錄，方便找問題。 */
-    private static String download(HTMLHandler h, String url) {
+    /** 即時查詢連不上之後，這段時間內直接用備份（不用每次搜尋都先等逾時）。 */
+    static final long LIVE_RETRY_MS = 10 * 60 * 1000L;
+    /** 到這個時間之前不連即時查詢（0 = 正常連）。 */
+    static volatile long liveDownUntil = 0;
+
+    private static Page download(HTMLHandler h, String url) {
+        String backup0 = System.currentTimeMillis() < liveDownUntil ? snapshot(url) : "";
+        if (!backup0.isEmpty()) return new Page(backup0, true);        // 剛剛才連不上：直接用備份
         String json = h.getData(url);
-        if (json == null || json.isEmpty()) {
-            System.err.println("[開放資料] 沒有回應（逾時、被擋或連不上）：" + url);
-            return "";
+        if (json != null && !json.isEmpty()) {
+            liveDownUntil = 0;
+            return new Page(json, false);
         }
-        return json;
+        liveDownUntil = System.currentTimeMillis() + LIVE_RETRY_MS;
+        String backup = snapshot(url);
+        if (!backup.isEmpty()) {
+            System.err.println("[開放資料] 連不上，改用備份：" + url);
+            return new Page(backup, true);
+        }
+        System.err.println("[開放資料] 沒有回應（逾時、被擋或連不上），也沒有備份：" + url);
+        return new Page("", false);
+    }
+
+    /** 一頁開放資料；backup = 這頁是備份（不是即時抓的）。 */
+    record Page(String json, boolean backup) {}
+
+    /**
+     * 開放資料備份：在台灣的電腦上執行 tools/opendata-snapshot.sh，把全國和各縣市的資料存到 resources/opendata/。
+     * 主機在國外（例如 Render）連不上開放資料時，改用這份備份，毛孩卡片才不會不見。備份不會自動更新。
+     */
+    static String snapshotFile(String url) {
+        if (url.equals(BASE)) return "all.json";
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile(java.util.regex.Pattern.quote(BASE) + "&animal_area_pkid=(\\d+)").matcher(url);
+        return m.matches() ? "area-" + m.group(1) + ".json" : null;
+    }
+
+    private static final Map<String, String> SNAPSHOTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** 測試用：關掉備份，測「連不上」時的行為。 */
+    static boolean snapshotsEnabled = true;
+
+    static String snapshot(String url) {
+        if (!snapshotsEnabled) return "";
+        String file = snapshotFile(url);
+        if (file == null) return "";
+        return SNAPSHOTS.computeIfAbsent(file, f -> {
+            try (java.io.InputStream in = AdoptOpenData.class.getResourceAsStream("/opendata/" + f)) {
+                return in == null ? "" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            } catch (java.io.IOException e) {
+                return "";
+            }
+        });
+    }
+
+    static List<Animal> parse(Page p) {
+        List<Animal> animals = parse(p.json());
+        if (!p.backup()) return animals;
+        List<Animal> marked = new ArrayList<>();          // 卡片來源標上「（備份）」，不讓人以為是即時資料
+        for (Animal a : animals) {
+            marked.add(new Animal(a.getName(), a.getSpecies(), a.getSex(), a.getAge(), a.getCity(), a.getPhoto(),
+                    a.getLink(), a.getSource() + "（備份）", a.getText()));
+        }
+        return marked;
     }
 
     private static List<Animal> log(List<Animal> animals, String where, Set<Species> wanted) {

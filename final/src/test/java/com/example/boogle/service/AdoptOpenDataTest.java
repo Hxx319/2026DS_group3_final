@@ -90,7 +90,13 @@ class AdoptOpenDataTest {
         RecordingHtml h = new RecordingHtml();
         h.replies.put("animal_area_pkid", "");                       // 縣市代碼那次沒回應
         h.replies.put("$skip=0", "");                                // 全國第一頁也沒回應 → 不再翻頁
-        AdoptOpenData.fetch(h, null, "桃園");
+        AdoptOpenData.snapshotsEnabled = false;                      // 不用備份，測真的連不上
+        try {
+            AdoptOpenData.fetch(h, null, "桃園");
+        } finally {
+            AdoptOpenData.snapshotsEnabled = true;
+            AdoptOpenData.liveDownUntil = 0;
+        }
         assertEquals(2, h.urls.size());
     }
 
@@ -145,5 +151,47 @@ class AdoptOpenDataTest {
         AdoptOpenData.fetch(h, null, List.of("台北", "新北"));
         assertTrue(h.urls.get(0).contains("animal_area_pkid=2"));
         assertTrue(h.urls.get(1).contains("animal_area_pkid=3"));
+    }
+
+    @Test
+    void snapshotFilesMatchTheUrlsSearchesUse() {
+        for (String url : AdoptOpenData.warmUrls()) {
+            assertTrue(AdoptOpenData.snapshotFile(url) != null, "每個預先抓取的網址都要有備份檔名：" + url);
+        }
+        assertEquals("all.json", AdoptOpenData.snapshotFile(AdoptOpenData.BASE));
+        assertEquals("area-6.json", AdoptOpenData.snapshotFile(AdoptOpenData.BASE + "&animal_area_pkid=6"));
+        assertEquals(null, AdoptOpenData.snapshotFile(AdoptOpenData.BASE + "&$skip=100"));
+    }
+
+    @Test
+    void noSnapshotMeansEmpty() {
+        assertEquals("", AdoptOpenData.snapshot("https://example.com/"));
+    }
+
+    @Test
+    void backupIsUsedWhenTheApiDoesNotAnswer() {
+        RecordingHtml h = new RecordingHtml();
+        h.replies.put("animal_area_pkid", "");                       // 即時查詢沒回應
+        List<Animal> got;
+        try {
+            got = AdoptOpenData.fetch(h, null, "桃園");
+        } finally {
+            AdoptOpenData.liveDownUntil = 0;
+        }
+        // 有備份檔（tools/opendata-snapshot.sh 下載過）時，卡片來源標「（備份）」；沒有備份檔時就是空的
+        for (Animal a : got) assertTrue(a.getSource().endsWith("（備份）"));
+    }
+
+    @Test
+    void afterAFailureTheBackupIsUsedWithoutWaiting() {
+        AdoptOpenData.liveDownUntil = System.currentTimeMillis() + 60_000;   // 剛剛才連不上
+        try {
+            RecordingHtml h = new RecordingHtml();
+            AdoptOpenData.fetch(h, null, "桃園");
+            // 有備份檔時完全不連線；沒有備份檔時照常連
+            assertTrue(h.urls.isEmpty() || AdoptOpenData.snapshot(AdoptOpenData.BASE + "&animal_area_pkid=6").isEmpty());
+        } finally {
+            AdoptOpenData.liveDownUntil = 0;
+        }
     }
 }
