@@ -17,6 +17,7 @@ import java.util.Set;
  * 篩選：
  *  - 只找一種動物時，看得出是另一種的動物不列
  *  - 搜尋字有縣市時，看得出在別的縣市的動物不列（看不出縣市的照常列）
+ *  - 搜尋字有毛色（黑色、白貓、🖤🐱…）時，只列確定是這個顏色的（見 Coat）
  *  - 搜尋字有年紀（幼犬、3歲以下、老年…）時，只列年紀符合的，看不出年紀的不列（見 Age）
  *  - 總分小於 0 的不列（例如寵物店）
  *  - 同一個來源最多 MAX_PER_SOURCE 隻，避免卡片被同一個網站洗版
@@ -49,11 +50,12 @@ public final class AnimalRanker {
         }
 
         Age.Range wantedAge = Age.wanted(keywords);     // 「幼犬」「3歲以下」「老年」…；沒指定是 null
+        Set<String> wantedCoat = Coat.wanted(keywords);  // 「黑色」「白貓」…；沒指定是空的
 
         // heap：依分數排的優先佇列，每次 poll 出目前分數最高的
         PriorityQueue<Animal> heap = new PriorityQueue<>(BETTER_FIRST);
         for (Animal a : animals) {
-            if (!speciesOk(a, wanted) || !cityOk(a, wantedCity) || !Age.ok(a, wantedAge)) continue;
+            if (!speciesOk(a, wanted) || !cityOk(a, wantedCity) || !Age.ok(a, wantedAge) || !Coat.ok(a, wantedCoat)) continue;
             a.setScore(score(a, keywords));
             if (a.getScore() < 0) continue;
             heap.add(a);
