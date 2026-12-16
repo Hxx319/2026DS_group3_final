@@ -44,9 +44,9 @@ public final class AnimalRanker {
 
     public static List<Animal> rank(List<Animal> animals, List<Keyword> keywords, int k) {
         Set<Species> wanted = Species.wantedBy(keywords);
-        String wantedCity = null;
+        Set<String> wantedCity = new java.util.HashSet<>();     // 「北部」「雙北」會有好幾個縣市
         for (Keyword kw : keywords) {
-            if (kw.isCity() && kw.getWeight() > 0) { wantedCity = kw.getName(); break; }
+            if (kw.isCity() && kw.getWeight() > 0) wantedCity.add(kw.getName());
         }
 
         Age.Range wantedAge = Age.wanted(keywords);     // 「幼犬」「3歲以下」「老年」…；沒指定是 null
@@ -122,8 +122,8 @@ public final class AnimalRanker {
         return wanted.contains(s);
     }
 
-    private static boolean cityOk(Animal a, String wantedCity) {
-        // 有指定縣市時，只顯示確定在那個縣市的；不知道在哪的不顯示
-        return wantedCity == null || wantedCity.equals(a.getCity());
+    private static boolean cityOk(Animal a, Set<String> wantedCity) {
+        // 有指定縣市時，只顯示確定在這些縣市的；不知道在哪的不顯示
+        return wantedCity.isEmpty() || wantedCity.contains(a.getCity());
     }
 }

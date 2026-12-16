@@ -106,4 +106,10 @@ class PagesRenderTest {
         assertTrue(!html.contains("〔假資料〕黑糖"), "成年的黑糖不該出現");
         assertTrue(html.contains("value=\"young\" selected=\"selected\""), "選單要記住選了幼年");
     }
+
+    @Test
+    void nearMeButtonIsOnBothForms() throws Exception {
+        assertTrue(get("/").contains("boogleNearMe(this)"));
+        assertTrue(get("/search?q=" + q("領養")).contains("boogleNearMe(this)"));
+    }
 }

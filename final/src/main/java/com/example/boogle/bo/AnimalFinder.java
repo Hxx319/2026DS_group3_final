@@ -150,6 +150,10 @@ public final class AnimalFinder {
         String sex = SEX_MALE.matcher(text).find() ? "公" : SEX_FEMALE.matcher(text).find() ? "母" : null;
         Matcher age = AGE.matcher(text);
         City city = City.find(text);
+        if (city == null) {                              // 卡片只寫行政區（「板橋」）時，換成縣市
+            String byDistrict = Place.uniqueCityOf(text);
+            if (byDistrict != null) city = City.find(byDistrict);
+        }
         // 計分文字補上種類（卡片上常只寫名字和年紀，補了「狗」「貓」才比對得到搜尋字）
         return new Animal(name, species, sex, age.find() ? age.group().replaceAll("\\s+", "") : null,
                 city == null ? null : city.getName(), photo, link, source,

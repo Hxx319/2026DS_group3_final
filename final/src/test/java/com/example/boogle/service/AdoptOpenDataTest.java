@@ -138,4 +138,12 @@ class AdoptOpenDataTest {
         AdoptOpenData.fetch(h, java.util.EnumSet.of(com.example.boogle.bo.Species.DOG));
         assertTrue(warm.contains(h.urls.get(0)));
     }
+
+    @Test
+    void severalCitiesAskEachCountyCode() {
+        RecordingHtml h = new RecordingHtml();
+        AdoptOpenData.fetch(h, null, List.of("台北", "新北"));
+        assertTrue(h.urls.get(0).contains("animal_area_pkid=2"));
+        assertTrue(h.urls.get(1).contains("animal_area_pkid=3"));
+    }
 }

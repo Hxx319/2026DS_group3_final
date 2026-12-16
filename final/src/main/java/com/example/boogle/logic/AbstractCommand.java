@@ -108,7 +108,7 @@ public abstract class AbstractCommand {
 
         // 搜尋領養時，同時查農業部開放資料（公立收容所的待認養動物）
         java.util.concurrent.CompletableFuture<List<Animal>> openDataJob = includeOpenData(keywords)
-                ? java.util.concurrent.CompletableFuture.supplyAsync(() -> AdoptOpenData.fetch(html, Species.wantedBy(kws), wantedCity(kws)))
+                ? java.util.concurrent.CompletableFuture.supplyAsync(() -> AdoptOpenData.fetch(html, Species.wantedBy(kws), wantedCities(kws)))
                 : java.util.concurrent.CompletableFuture.completedFuture(new ArrayList<>());
 
         // 4.（提前開始）相關搜尋和建樹同時進行，不用等全部網站建完
@@ -150,12 +150,13 @@ public abstract class AbstractCommand {
                 originalOrder(seeds), topAnimals);
     }
 
-    /** 搜尋字裡的縣市（例如「桃園領養狗」的桃園）；沒有就回傳 null。 */
-    static String wantedCity(List<Keyword> kws) {
+    /** 搜尋字裡的縣市（「桃園領養狗」→ 桃園；「北部」→ 6 個縣市；「板橋」→ 新北）；沒有就是空的。 */
+    static List<String> wantedCities(List<Keyword> kws) {
+        List<String> cities = new ArrayList<>();
         for (Keyword k : kws) {
-            if (k.isCity() && k.getWeight() > 0) return k.getName();
+            if (k.isCity() && k.getWeight() > 0 && !cities.contains(k.getName())) cities.add(k.getName());
         }
-        return null;
+        return cities;
     }
 
     /** 是否查開放資料；預設在搜尋領養時查。 */
@@ -225,20 +226,33 @@ public abstract class AbstractCommand {
      * 剛好是縣市名稱就換掉（沒寫權重就用 Keyword.CITY_WEIGHT）；含縣市但還有別的字就另外加一個。
      */
     static List<Keyword> withCityKeywords(List<Keyword> keywords) {
+        // 先記下直接寫出來的縣市：「台北 信義區」的信義區只算台北（信義區在基隆、南投也有）
+        Set<String> explicit = new HashSet<>();
+        for (Keyword k : keywords) {
+            City c = k.getWeight() > 0 && !k.isBreed() ? City.find(k.getName()) : null;
+            if (c != null) explicit.add(c.getName());
+        }
         List<Keyword> result = new ArrayList<>();
         Set<String> cities = new HashSet<>();
         for (Keyword k : keywords) {
-            City c = k.getWeight() > 0 && !k.isBreed() ? City.find(k.getName()) : null;
-            if (c == null) {
+            boolean usable = k.getWeight() > 0 && !k.isBreed() && !k.isCity();
+            City c = usable ? City.find(k.getName()) : null;
+            // 大區域、行政區：「北部」→ 台北 新北 基隆…、「板橋」→ 新北（見 Place）
+            List<String> more = usable ? com.example.boogle.bo.Place.citiesIn(k.getName(), explicit) : List.of();
+            if (c == null && more.isEmpty()) {
                 result.add(k);
                 continue;
             }
-            if (c.isNamedBy(k.getName())) {
+            if (c != null && c.isNamedBy(k.getName())) {
                 double w = k.getWeight() == 1.0 ? Keyword.CITY_WEIGHT : k.getWeight();
                 if (cities.add(c.getName())) result.add(Keyword.city(c, w));
             } else {
                 result.add(k);
-                if (cities.add(c.getName())) result.add(Keyword.city(c, Keyword.CITY_WEIGHT));
+                if (c != null && cities.add(c.getName())) result.add(Keyword.city(c, Keyword.CITY_WEIGHT));
+            }
+            for (String name : more) {
+                City m = City.find(name);
+                if (m != null && cities.add(m.getName())) result.add(Keyword.city(m, Keyword.CITY_WEIGHT));
             }
         }
         return result;

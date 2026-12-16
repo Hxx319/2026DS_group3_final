@@ -45,6 +45,7 @@
                 <option value="senior" th:selected="${age == 'senior'}">老年（8 歲以上）</option>
             </select>
             <button type="submit">搜尋</button>
+            <button type="button" class="plain near-me" onclick="boogleNearMe(this)" title="用你的位置找最近的縣市（位置只在你的瀏覽器裡用，不會傳到伺服器）">📍 我附近</button>
         </div>
         <div class="options">
             <label class="only-breed" title="搜尋字有品種（例如柴犬、英短）時有效">
@@ -62,6 +63,7 @@
             <li><b>指定網站</b>：對 7 個網站排名，含貓咪送養與寵物店兩個對照組（快）；<b>Tavily 搜尋</b>：先用 Tavily 找網站再排名（慢，會用到額度）</li>
             <li>空白分隔多個關鍵字；<code>送養:3</code> 自訂權重；<code>販售:-1</code> 負權重（扣分）</li>
             <li>英文、簡體、日文、韓文也可以搜：<code>adopt dog</code>、<code>领养猫</code>、<code>里親 猫</code>、<code>강아지 입양</code> 會自動轉成繁體中文關鍵字</li>
+            <li>地區：縣市（台中）、大區域（北部、雙北、桃竹苗、雲嘉南、花東、離島…）、行政區或鄉鎮（板橋、內湖、鳳山）都認得；按「📍 我附近」用你的位置找最近的縣市</li>
             <li>「年齡」選單或直接打字都能依年紀篩選毛孩：<code>幼犬</code>、<code>成貓</code>、<code>老狗</code>、<code>3歲以下</code>、<code>8歲以上</code>（看不出年紀的不顯示）</li>
             <li>搜尋字有「貓」就找貓、有「狗」或「犬」就找狗，都沒寫就兩種都找</li>
             <li>搜尋字有領養、送養、流浪這類詞時，寵物店和犬舍會被扣分</li>
