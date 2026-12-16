@@ -54,6 +54,8 @@ class PagesRenderTest {
         assertTrue(html.contains("可以領養的毛孩"));
         assertTrue(html.contains("〔假資料〕黑糖"));
         assertTrue(html.contains("網站排名"));
+        assertTrue(html.contains("換一批"), "超過 10 隻要有「換一批」");
+        assertTrue(html.contains("class=\"animal later\""), "第 11 隻以後先藏起來");
     }
 
     @Test

@@ -48,11 +48,18 @@
 
         <!-- 可以領養的動物：搜尋到的網站裡的動物清單＋農業部開放資料，依關鍵字權重排名 -->
         <div th:unless="${#lists.isEmpty(report.animals) or topic}">
-            <h3><svg th:replace="~{fragments :: puppy('')}"></svg>可以領養的毛孩
-                <span class="meta" style="font-weight:normal; font-size:14px; margin:0;">依關鍵字權重排序，前 <span th:text="${#lists.size(report.animals)}"></span> 名</span>
+            <h3 id="animalsTitle"><svg th:replace="~{fragments :: puppy('')}"></svg>可以領養的毛孩
+                <span class="meta" style="font-weight:normal; font-size:14px; margin:0;">依關鍵字權重排序，共
+                    <span th:text="${#lists.size(report.animals)}"></span> 隻</span>
+                <!-- 超過一批才有「換一批」：一次顯示 10 隻，按一下換下一批，最後一批之後回到第一批 -->
+                <span class="batch-bar" th:if="${#lists.size(report.animals) > 10}">
+                    <button type="button" class="plain" id="nextBatch"><span class="spin">↻</span> 換一批</button>
+                    <span class="meta" id="batchInfo" style="margin:0;"></span>
+                </span>
             </h3>
-            <div class="animals">
-                <a class="animal" th:each="a : ${report.animals}" th:href="${a.link}" target="_blank" rel="noopener">
+            <div class="animals" id="animals">
+                <a class="animal" th:each="a, aStat : ${report.animals}" th:href="${a.link}" target="_blank" rel="noopener"
+                   th:classappend="${aStat.index >= 10} ? 'later'">
                     <!-- 顯示動物本人的照片；沒有照片或載入失敗時，才露出底下的「暫無照片」 -->
                     <div class="photo-box">
                         <div class="no-photo"><svg th:replace="~{fragments :: paw}"></svg>暫無照片</div>
@@ -166,6 +173,29 @@
     function toggleAll(open) {
         document.querySelectorAll('details').forEach(function (d) { d.open = open; });
     }
+</script>
+<script>
+    // 毛孩卡片分批：一次 10 隻，按「換一批」換下一批（只在瀏覽器切換顯示，不重新搜尋）
+    (function () {
+        var btn = document.getElementById('nextBatch');
+        if (!btn) return;
+        var cards = document.querySelectorAll('#animals .animal');
+        var size = 10, batches = Math.ceil(cards.length / size), current = 0;
+        var info = document.getElementById('batchInfo');
+        function show() {
+            for (var i = 0; i < cards.length; i++) {
+                cards[i].classList.toggle('later', Math.floor(i / size) !== current);
+            }
+            info.textContent = '第 ' + (current + 1) + ' / ' + batches + ' 批';
+        }
+        btn.addEventListener('click', function () {
+            current = (current + 1) % batches;
+            show();
+            btn.classList.remove('turning'); void btn.offsetWidth; btn.classList.add('turning');
+            document.getElementById('animalsTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        show();
+    })();
 </script>
 </body>
 </html>

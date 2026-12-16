@@ -62,6 +62,11 @@ public class MockFacade extends Facade {
         animals.add(new Animal("〔假資料〕黑糖", "狗", "母", "成年", "新北", null, "https://www.pet.gov.tw/", null, "領養 送養 狗 米克斯 新北"));
         animals.add(new Animal("〔假資料〕奶茶", "貓", "母", "成年", "桃園", null, "https://www.pet.gov.tw/", null, "送養 貓 桃園"));
         animals.add(new Animal("〔假資料〕柴柴", "狗", "公", "幼年", "台中", null, "https://www.pet.gov.tw/", null, "領養 狗 柴犬 台中"));
+        for (int i = 1; i <= 10; i++) {   // 多放幾隻，畫面上才看得到「換一批」
+            boolean dog = i % 2 == 0;
+            animals.add(new Animal("〔假資料〕" + (dog ? "狗狗" : "貓咪") + i, dog ? "狗" : "貓", i % 3 == 0 ? "母" : "公", "成年", "台北",
+                    null, "https://www.pet.gov.tw/?id=" + i, null, "領養 送養 " + (dog ? "狗" : "貓") + " 台北"));
+        }
         return new Report(ranking, List.of("領養狗 台北", "動物之家 認養", "米克斯 認養"),
                 "假資料（mock 模式）", kws, 1234, original, AnimalRanker.rank(animals, kws, AnimalRanker.TOP_K));
     }
