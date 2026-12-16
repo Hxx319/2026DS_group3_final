@@ -96,7 +96,7 @@ public final class AdoptionClassifier {
             String n = k.getName();
             if (k.getWeight() <= 0 || k.isBreed() || k.isCity()) continue;
             if (PET_WORDS.matcher(n).find() || GUIDE_INTENT.matcher(n).find()) continue;
-            if (Breed.find(n) != null || City.find(n) != null) continue;
+            if (Breed.find(n) != null || City.find(n) != null || Place.isPlace(n)) continue;
             words.add(n);
         }
         return words;

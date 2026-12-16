@@ -65,7 +65,7 @@ public final class AdoptOpenData {
 
     /** 只找一種動物時只查那一種；出錯或抓不到時回傳空清單，不影響搜尋。 */
     public static List<Animal> fetch(HTMLHandler h, Set<Species> wanted) {
-        return fetch(h, wanted, null);
+        return fetch(h, wanted, List.<String>of());
     }
 
     /**
@@ -75,20 +75,27 @@ public final class AdoptOpenData {
      * 不先篩縣市的話，全國最新的 300 筆裡可能一隻桃園的都沒有，結果頁就沒有卡片。
      */
     public static List<Animal> fetch(HTMLHandler h, Set<Species> wanted, String city) {
+        return fetch(h, wanted, city == null ? List.of() : List.of(city));
+    }
+
+    /** 好幾個縣市（「北部」「雙北」）：每個縣市各查一次，合在一起。 */
+    public static List<Animal> fetch(HTMLHandler h, Set<Species> wanted, List<String> cities) {
         // 狗貓一起抓、之後由 AnimalRanker 篩：網址比較少，背景預先抓取（Warmup）才抓得完
         String base = BASE;
         try {
-            if (city == null) return log(parse(download(h, base)), "全國", wanted);
+            if (cities.isEmpty()) return log(parse(download(h, base)), "全國", wanted);
             List<Animal> found = new ArrayList<>();
-            for (int code : AREA_CODES.getOrDefault(city, List.of())) {
-                found.addAll(inCity(parse(download(h, base + "&animal_area_pkid=" + code)), city));
+            for (String city : cities) {
+                for (int code : AREA_CODES.getOrDefault(city, List.of())) {
+                    found.addAll(inCity(parse(download(h, base + "&animal_area_pkid=" + code)), cities));
+                }
             }
             for (int page = 0; found.isEmpty() && page < MAX_PAGES; page++) {
                 String json = download(h, base + "&$skip=" + page * TOP);
                 if (json.isEmpty()) break;                        // 連不上就不用再翻頁
-                found.addAll(inCity(parse(json), city));
+                found.addAll(inCity(parse(json), cities));
             }
-            return log(found, city, wanted);
+            return log(found, String.join("、", cities), wanted);
         } catch (RuntimeException e) {
             System.err.println("[開放資料失敗] " + e.getMessage());
             return new ArrayList<>();
@@ -112,9 +119,14 @@ public final class AdoptOpenData {
 
     /** 只留下收容所在這個縣市的動物。 */
     static List<Animal> inCity(List<Animal> animals, String city) {
+        return inCity(animals, List.of(city));
+    }
+
+    /** 只留下收容所在這些縣市的動物。 */
+    static List<Animal> inCity(List<Animal> animals, List<String> cities) {
         List<Animal> kept = new ArrayList<>();
         for (Animal a : animals) {
-            if (city.equals(a.getCity())) kept.add(a);
+            if (cities.contains(a.getCity())) kept.add(a);
         }
         return kept;
     }

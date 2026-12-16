@@ -322,4 +322,12 @@ class CommandTest {
         }
         assertTrue(breed, "🐩 要變成「貴賓」品種關鍵字");
     }
+
+    @Test
+    void regionsAndDistrictsBecomeCityKeywords() {
+        assertEquals("北部×1.0 台北×4.0 新北×4.0 基隆×4.0 桃園×4.0 新竹×4.0 宜蘭×4.0", describeCity(List.of(new Keyword("北部", 1))));
+        assertEquals("板橋領養狗×1.0 新北×4.0", describeCity(List.of(new Keyword("板橋領養狗", 1))));
+        assertEquals("台北×4.0 信義區×1.0", describeCity(List.of(new Keyword("台北", 1), new Keyword("信義區", 1))));
+        assertEquals(List.of("台北", "新北"), AbstractCommand.wantedCities(AbstractCommand.withCityKeywords(List.of(new Keyword("雙北", 1)))));
+    }
 }

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -89,5 +90,14 @@ class AnimalRankerTest {
         Animal unknown = new Animal("不知道", "狗", null, null, null, null, "https://x/3", "s", "狗");
         assertEquals(List.of("小黑"), names(AnimalRanker.rank(List.of(puppy, adult, unknown), List.of(new Keyword("幼犬", 1)), 12)));
         assertEquals(3, AnimalRanker.rank(List.of(puppy, adult, unknown), List.of(new Keyword("狗", 1)), 12).size());
+    }
+
+    @Test
+    void severalCitiesFromARegion() {
+        Animal taipei = dog("台北狗", "台北", "s", "狗");
+        Animal newTaipei = dog("新北狗", "新北", "s", "狗");
+        Animal kaohsiung = dog("高雄狗", "高雄", "s", "狗");
+        List<Keyword> kws = List.of(new Keyword("狗", 1), Keyword.city(City.find("台北"), 4), Keyword.city(City.find("新北"), 4));
+        assertEquals(Set.of("台北狗", "新北狗"), Set.copyOf(names(AnimalRanker.rank(List.of(taipei, newTaipei, kaohsiung), kws, 12))));
     }
 }
