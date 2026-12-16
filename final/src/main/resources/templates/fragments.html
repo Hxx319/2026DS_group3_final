@@ -168,7 +168,7 @@
 <!-- 搜尋列：結果頁、對照頁共用 -->
 <form th:fragment="searchForm(q, mode)" th:action="@{/search}" method="get" data-loading="true" class="topbar">
     <a class="logo" th:href="@{/}"><svg th:replace="~{fragments :: puppy('')}"></svg>Boogle</a>
-    <input type="text" name="q" th:value="${q}" placeholder="例如：送養:3 &quot;流浪 動物&quot; 販售:-1">
+    <input type="text" name="q" th:value="${q}">
     <select name="mode">
         <option value="S" th:selected="${mode == null or mode == 'S'}">指定網站</option>
         <option value="T" th:selected="${mode == 'T'}">Tavily 搜尋</option>
