@@ -223,7 +223,8 @@ public class SearchController {
         List<Tree> shops = new ArrayList<>();
         Map<Tree, Integer> breedHits = new HashMap<>();
         for (Tree t : all) {
-            if (isAdoptionPlatform(t) || t.getRoot().isArticle()) continue;
+            // 不看 isArticle()：很多店家網站的網址也有 article（例如 /page/article_index.php），會誤判
+            if (isAdoptionPlatform(t)) continue;
             String name = t.getName() == null ? "" : t.getName();
             if (GUIDE_TITLE.matcher(name).find()) continue;
             if (NEWS_OR_FORUM.matcher(t.getRoot().getUrl() + " " + name).find()) continue;
