@@ -80,7 +80,9 @@ public final class AdoptionClassifier {
     private static final Pattern PET_WORDS = Pattern.compile(
             "領養|認養|送養|收養|收容|流浪|動物|中途|浪浪|寵物|毛孩|毛小孩|狗|犬|貓|喵|汪|購買|買賣|出售|販售|價格|犬舍|品種"
                     // 毛色也算（「黑色 貓」「🖤」不是無關的字）
-                    + "|黑色|白色|橘色|黃色|咖啡色|棕色|灰色|毛色|虎斑|三花|玳瑁|花色");
+                    + "|黑色|白色|橘色|黃色|咖啡色|棕色|灰色|毛色|虎斑|三花|玳瑁|花色"
+                    // 年紀也算（「幼年」「3歲以下」不是無關的字）
+                    + "|幼犬|幼貓|幼年|幼齡|成犬|成貓|成年|老犬|老貓|老狗|老年|高齡|銀髮|歲|個月");
     /** 領養意圖（和 AbstractCommand.ADOPTION_INTENT 相同）。 */
     private static final Pattern ADOPTION_WORDS = Pattern.compile("領養|認養|送養|收養|收容|流浪|動物之家|中途|浪浪");
 

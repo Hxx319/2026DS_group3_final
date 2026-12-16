@@ -98,4 +98,12 @@ class PagesRenderTest {
         assertTrue(get("/search?q=" + q("🐶 領養")).contains("〔假資料〕黑糖"), "🐶 要當成狗");
         assertTrue(get("/search?q=" + q("❤️")).contains("看不懂這些符號"));
     }
+
+    @Test
+    void ageMenuFiltersAnimalCards() throws Exception {
+        String html = get("/search?q=" + q("領養") + "&age=young");        // 假資料裡幼年的只有小橘、柴柴
+        assertTrue(html.contains("〔假資料〕柴柴"));
+        assertTrue(!html.contains("〔假資料〕黑糖"), "成年的黑糖不該出現");
+        assertTrue(html.contains("value=\"young\" selected=\"selected\""), "選單要記住選了幼年");
+    }
 }
