@@ -78,7 +78,9 @@ public final class AdoptionClassifier {
 
     /** 跟寵物、領養有關的詞（包含這些詞的搜尋字不算「題目字」）。 */
     private static final Pattern PET_WORDS = Pattern.compile(
-            "領養|認養|送養|收養|收容|流浪|動物|中途|浪浪|寵物|毛孩|毛小孩|狗|犬|貓|喵|汪|購買|買賣|出售|販售|價格|犬舍|品種");
+            "領養|認養|送養|收養|收容|流浪|動物|中途|浪浪|寵物|毛孩|毛小孩|狗|犬|貓|喵|汪|購買|買賣|出售|販售|價格|犬舍|品種"
+                    // 毛色也算（「黑色 貓」「🖤」不是無關的字）
+                    + "|黑色|白色|橘色|黃色|咖啡色|棕色|灰色|毛色|虎斑|三花|玳瑁|花色");
     /** 領養意圖（和 AbstractCommand.ADOPTION_INTENT 相同）。 */
     private static final Pattern ADOPTION_WORDS = Pattern.compile("領養|認養|送養|收養|收容|流浪|動物之家|中途|浪浪");
 

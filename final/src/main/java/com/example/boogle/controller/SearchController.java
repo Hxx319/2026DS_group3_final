@@ -65,7 +65,9 @@ public class SearchController {
         if (com.example.boogle.bo.Lang.changes(q)) model.addAttribute("translated", com.example.boogle.bo.Lang.toChinese(q));
         Keyword[] keywords = parseInput(q);
         if (keywords.length == 0) {
-            model.addAttribute("error", "看不出任何關鍵字，請檢查引號有沒有成對，例如：\"流浪 動物\" 狗");
+            model.addAttribute("error", com.example.boogle.bo.Lang.toChinese(q).isBlank()
+                    ? "看不懂這些符號，請輸入文字；emoji 可以用 🐶 🐱 🐾 🏠"
+                    : "看不出任何關鍵字，請檢查引號有沒有成對，例如：\"流浪 動物\" 狗");
             return "index";
         }
         try {

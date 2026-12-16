@@ -92,4 +92,10 @@ class PagesRenderTest {
         String html = get("/search?q=" + q("咖啡"));
         assertTrue(html.contains("咖啡 狗 貓") || html.contains("跟領養沒有直接關係"), "要說明這次找的是咖啡＋貓狗");
     }
+
+    @Test
+    void emojiSearches() throws Exception {
+        assertTrue(get("/search?q=" + q("🐶 領養")).contains("〔假資料〕黑糖"), "🐶 要當成狗");
+        assertTrue(get("/search?q=" + q("❤️")).contains("看不懂這些符號"));
+    }
 }

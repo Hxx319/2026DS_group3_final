@@ -313,4 +313,13 @@ class CommandTest {
         assertTrue(names.contains("送養"));
         assertEquals(1.0, AbstractCommand.withAdoptionKeywords(new Keyword("咖啡", 1), new Keyword("領養", 1)).get(0).getWeight());
     }
+
+    @Test
+    void poodleEmojiBecomesThePoodleBreed() {
+        boolean breed = false;
+        for (String token : com.example.boogle.bo.Lang.toChinese("🐩").split(" ")) {
+            for (Keyword k : AbstractCommand.withBreedKeywords(new Keyword(token, 1))) breed |= k.isBreed() && k.getName().equals("貴賓");
+        }
+        assertTrue(breed, "🐩 要變成「貴賓」品種關鍵字");
+    }
 }

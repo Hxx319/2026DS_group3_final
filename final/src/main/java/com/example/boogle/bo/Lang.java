@@ -11,7 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Lang：把英文、簡體中文、日文、韓文的搜尋字轉成繁體中文關鍵字。
+ * Lang：把英文、簡體中文、日文、韓文、emoji 的搜尋字轉成繁體中文關鍵字（🐶 → 狗、🐱 → 貓）。
  * 台灣的領養網站幾乎都是繁體中文，用 "adopt dog" 直接比對會全部 0 分，
  * 所以在切關鍵字之前先轉成「領養 狗」。
  *
@@ -85,6 +85,22 @@ public final class Lang {
                 if (alias.chars().allMatch(c -> c < 128)) put(b.getName(), alias);
             }
         }
+        // emoji（長的組合要先比：🐕‍🦺 先於 🐕）
+        put("狗", "🐶", "🐕", "🐕\u200D🦺");          // 🐕‍🦺 服務犬也當一般的狗
+        put("貴賓 狗", "🐩");                          // 🐩 Poodle → 貴賓（品種，會加權）
+        put("導盲犬", "🦮");                           // 🦮 Guide Dog（退役導盲犬也開放認養）
+        put("黑色 貓", "🐈\u200D⬛");
+        put("貓", "🐱", "🐈", "😺", "😸", "😹", "😻", "😼", "😽", "🙀", "😿", "😾");
+        put("寵物", "🐾");
+        put("領養", "🏠", "🏡");
+        // 顏色 emoji → 毛色（開放資料的動物名稱寫成「黑色混種貓」「橘色混種貓」，所以轉成「黑色」比對得到）
+        // 🖤🐱 → 黑色 貓、🧡🐶 → 橘色 狗；紅色 ❤️ 常只是裝飾，不轉
+        put("黑色", "🖤", "⚫", "⬛", "◼");
+        put("白色", "🤍", "⚪", "⬜", "◻");
+        put("橘色", "🧡", "🟠", "🟧");
+        put("黃色", "💛", "🟡", "🟨");
+        put("咖啡色", "🤎", "🟤", "🟫");
+        put("灰色", "🩶");
         // 日文
         put("領養", "里親", "里親募集", "譲渡", "引き取り");
         put("流浪狗", "保護犬");
@@ -128,6 +144,10 @@ public final class Lang {
                 Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     }
 
+    /** 對不到中文的 emoji 和它的組合字元（膚色、變體選擇字元、ZWJ）：直接拿掉，不要變成搜尋字。 */
+    private static final Pattern LEFTOVER_EMOJI = Pattern.compile(
+            "[\\p{So}\\x{200D}\\x{FE0F}\\x{1F3FB}-\\x{1F3FF}]");
+
     private static final Pattern WORD = Pattern.compile("(?<![\\p{IsLatin}])([A-Za-z]+)(?![\\p{IsLatin}])");
 
     /**
@@ -147,7 +167,7 @@ public final class Lang {
         }
         m.appendTail(out);
 
-        Matcher w = WORD.matcher(out.toString());
+        Matcher w = WORD.matcher(LEFTOVER_EMOJI.matcher(out.toString()).replaceAll(" "));
         StringBuilder noStop = new StringBuilder();
         while (w.find()) {
             String word = w.group(1).toLowerCase(Locale.ROOT);
