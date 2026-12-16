@@ -2,6 +2,7 @@ package com.example.boogle.bo;
 
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Keyword：代表單一關鍵字，每個 Node 各持有一份自己的計數。
@@ -113,6 +114,15 @@ public class Keyword {
             return;
         }
 
+        Pattern flexible = flexiblePattern(name);
+        if (flexible != null) {                         // iphone18 也比對得到「iPhone 18」
+            int n = 0;
+            java.util.regex.Matcher m = flexible.matcher(text);
+            while (m.find()) n++;
+            this.count = n;
+            return;
+        }
+
         String lowerText = text.toLowerCase();
         String lowerName = name.toLowerCase();
 
@@ -123,6 +133,25 @@ public class Keyword {
             fromIndex += lowerName.length();
         }
         this.count = total;
+    }
+
+    private static final java.util.Map<String, Pattern> FLEXIBLE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Pattern LETTER_DIGIT = Pattern.compile("[A-Za-z]\\d|\\d[A-Za-z]");
+
+    /**
+     * 英文字母和數字連在一起的詞（iphone18、ps5）：比對時中間可以有空白也可以沒有，大小寫不分。
+     * 其他詞回傳 null，照一般方式比對。
+     */
+    static Pattern flexiblePattern(String name) {
+        if (!LETTER_DIGIT.matcher(name).find()) return null;
+        return FLEXIBLE.computeIfAbsent(name, n -> {
+            StringBuilder sb = new StringBuilder();
+            for (String part : n.split("(?<=[A-Za-z])(?=\\d)|(?<=\\d)(?=[A-Za-z])")) {
+                if (sb.length() > 0) sb.append("\\s*");
+                sb.append(Pattern.quote(part));
+            }
+            return Pattern.compile(sb.toString(), Pattern.CASE_INSENSITIVE);
+        });
     }
 
     /** 只給 mock 模式和測試用：直接指定次數。請不要刪。 */

@@ -82,8 +82,12 @@
         <!-- 搜「咖啡」這類跟領養無關的字：說明這次找的是什麼；指定網站裡都沒提到時，提供一鍵改用 Tavily -->
         <div th:if="${topic}" class="notice" style="background:#eef3fb; color:#2a4d7a;">
             <svg th:replace="~{fragments :: paw}"></svg>
-            <span th:if="${#lists.isEmpty(topicMissing)}">「<b th:text="${#strings.listJoin(topicWords, '、')}"></b>」跟領養沒有直接關係，
+            <span th:if="${#lists.isEmpty(topicMissing) and topicTogether}">「<b th:text="${#strings.listJoin(topicWords, '、')}"></b>」跟領養沒有直接關係，
                 這次找的是同時提到它和貓狗的網站（不只領養平台）。</span>
+            <span th:if="${#lists.isEmpty(topicMissing) and !topicTogether}">有網站提到「<b th:text="${#strings.listJoin(topicWords, '、')}"></b>」，
+                但沒有網站同時提到貓狗，所以下面的結果跟寵物關係不大。
+                <a th:if="${mode != 'T'}" th:href="@{/search(q=${topicQuery}, mode='T')}" data-loading="true">
+                    用 Tavily 找「<span th:text="${topicQuery}"></span>」 →</a></span>
             <span th:unless="${#lists.isEmpty(topicMissing)}">這些網站都沒有提到「<b th:text="${#strings.listJoin(topicMissing, '、')}"></b>」。
                 <a th:if="${mode != 'T'}" th:href="@{/search(q=${topicQuery}, mode='T')}" data-loading="true">
                     用 Tavily 找「<span th:text="${topicQuery}"></span>」 →</a>

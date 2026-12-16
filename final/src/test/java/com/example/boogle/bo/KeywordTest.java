@@ -90,4 +90,14 @@ void parseKeepsFullNameWhenSuffixIsNotNumeric() {
     assertEquals("流浪:動物", kw.getName());
     assertEquals(1.0, kw.getWeight(), 1e-9);
 }
+
+    @Test
+    void lettersAndDigitsMatchWithOrWithoutSpace() {
+        Keyword k = new Keyword("iphone18", 1);
+        k.countIn("新款 iPhone 18 和 iPhone18 Pro，還有 IPHONE  18");
+        assertEquals(3, k.getCount());
+        Keyword plain = new Keyword("iphone", 1);
+        plain.countIn("iPhone 18");
+        assertEquals(1, plain.getCount());
+    }
 }

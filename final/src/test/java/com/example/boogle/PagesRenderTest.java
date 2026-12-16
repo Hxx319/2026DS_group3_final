@@ -90,7 +90,7 @@ class PagesRenderTest {
     @Test
     void unrelatedWordSearchesForItWithCatsAndDogs() throws Exception {
         String html = get("/search?q=" + q("咖啡"));
-        assertTrue(html.contains("咖啡 狗 貓") || html.contains("跟領養沒有直接關係"), "要說明這次找的是咖啡＋貓狗");
+        assertTrue(html.contains("咖啡 寵物 狗 貓") || html.contains("跟領養沒有直接關係"), "要說明這次找的是咖啡＋貓狗");
     }
 
     @Test
