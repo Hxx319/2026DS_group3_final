@@ -52,6 +52,8 @@ class CommandTest {
             return "<html><head><title>" + url + "</title></head><body>狗 狗 送養</body></html>";
         }
 
+        /** 開放資料：測試不連網，回傳空陣列。 */
+        @Override public String getData(String url) { return "[]"; }
         @Override public String getBody(String html) { return "狗 狗 送養"; }
         @Override public String getPageName(String html, String url) { return url; }
         @Override public List<String> getSubLink(String html, String baseUrl) { return new ArrayList<>(); }

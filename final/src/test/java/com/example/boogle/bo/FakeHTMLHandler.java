@@ -33,6 +33,12 @@ class FakeHTMLHandler extends HTMLHandler {
         return url;
     }
 
+    /** 開放資料：測試不連網，回傳空陣列。 */
+    @Override
+    public String getData(String url) {
+        return "[]";
+    }
+
     @Override
     public String getPageName(String html, String url) {
         return titles.getOrDefault(url, url);
