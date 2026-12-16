@@ -122,5 +122,7 @@ class SearchControllerTest {
         Tree guide = site("http://guide/柴犬飼養指南犬舍犬舍", kws);         // 標題像飼養指南
         Tree news = site("http://news.example/柴犬犬舍犬舍", kws);           // 新聞
         assertEquals(List.of(shop), SearchController.buySites(List.of(shop, noBreed, once, guide, news), List.of("柴犬")));
+        Tree cmsShop = site("http://shop2/page/article_index.php/柴犬柴犬專業犬舍犬舍", kws);   // 網址有 article 的店家
+        assertEquals(List.of(cmsShop), SearchController.buySites(List.of(cmsShop), List.of("柴犬")));
     }
 }
