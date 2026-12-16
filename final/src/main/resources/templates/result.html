@@ -118,8 +118,8 @@
                 </table>
             </div>
             <div class="notice" th:if="${#lists.isEmpty(buySites)}" style="background:#fff6e5; color:#8a5a00;">
-                <span>這次的網站裡也沒有找到在賣的。
-                    <a th:if="${mode != 'T'}" th:href="@{/search(q=${buyQuery}, mode='T')}" data-loading="true">
+                <span>這次的網站裡也沒有找到在賣的（飼養指南、新聞、論壇不算）。
+                    <a th:href="@{/search(q=${buyQuery}, mode='T')}" data-loading="true">
                         用 Tavily 找「<span th:text="${buyQuery}"></span>」 →</a></span>
             </div>
         </div>

@@ -116,8 +116,11 @@ class SearchControllerTest {
     @Test
     void buySitesMentionTheBreedAndSelling() {
         List<Keyword> kws = List.of(new Keyword("柴犬", 4), new Keyword("犬舍", 0), new Keyword("送養", 2));
-        Tree shop = site("http://shop/柴犬犬舍柴犬", kws);
-        Tree noBreed = site("http://other/犬舍", kws);
-        assertEquals(List.of(shop), SearchController.buySites(List.of(shop, noBreed), List.of("柴犬")));
+        Tree shop = site("http://shop/柴犬犬舍柴犬犬舍", kws);
+        Tree noBreed = site("http://other/犬舍犬舍", kws);
+        Tree once = site("http://once/柴犬犬舍", kws);                       // 只出現一次「犬舍」不夠
+        Tree guide = site("http://guide/柴犬飼養指南犬舍犬舍", kws);         // 標題像飼養指南
+        Tree news = site("http://news.example/柴犬犬舍犬舍", kws);           // 新聞
+        assertEquals(List.of(shop), SearchController.buySites(List.of(shop, noBreed, once, guide, news), List.of("柴犬")));
     }
 }
