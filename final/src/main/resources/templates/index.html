@@ -33,7 +33,7 @@
 
     <form th:action="@{/search}" method="get" data-loading="true">
         <div class="search-card">
-            <input type="text" name="q" th:value="${q != null ? q : '狗 送養 動物之家'}" autofocus>
+            <input type="text" name="q" th:value="${q}" autofocus>
             <select name="mode">
                 <option value="S" th:selected="${mode == null or mode == 'S'}">指定網站</option>
                 <option value="T" th:selected="${mode == 'T'}">Tavily 搜尋</option>
