@@ -161,7 +161,7 @@ public abstract class AbstractCommand {
 
     /** 是否查開放資料；預設在搜尋領養時查。 */
     protected boolean includeOpenData(Keyword... keywords) {
-        // 搜品種也查：要先看有沒有可以領養的柴犬，沒有才列可以購買的網站
+        // 搜品種也查：先看有沒有可以領養的柴犬
         return wantsAdoption(keywords) || hasBreed(withBreedKeywords(keywords));
     }
 
@@ -196,12 +196,6 @@ public abstract class AbstractCommand {
         if (wantsAdoption(keywords)) {
             for (String name : COMMERCE_KEYWORDS) {
                 if (names.add(name)) result.add(new Keyword(name, COMMERCE_WEIGHT));
-            }
-        } else if (hasBreed(result)) {
-            // 搜品種但沒說要領養（例如「柴犬」）：買賣的詞只拿來數次數（權重 0、不影響分數），
-            // 沒有可以領養的柴犬時，結果頁才知道哪些網站是在賣柴犬的
-            for (String name : COMMERCE_KEYWORDS) {
-                if (names.add(name)) result.add(new Keyword(name, 0));
             }
         }
         return result;

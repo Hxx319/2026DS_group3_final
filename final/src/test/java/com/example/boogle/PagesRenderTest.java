@@ -121,9 +121,10 @@ class PagesRenderTest {
     }
 
     @Test
-    void breedWithoutAdoptableAnimalsPointsToShops() throws Exception {
+    void breedWithoutAdoptableAnimalsSuggestsMixedBreeds() throws Exception {
         String html = get("/search?q=" + q("英短"));               // 假資料沒有英短
         assertTrue(html.contains("目前沒有找到可以領養的"));
-        assertTrue(html.contains("特定寵物業許可證字號"));
+        assertTrue(html.contains("米克斯"));
+        assertTrue(!html.contains("可以購買的網站"));
     }
 }

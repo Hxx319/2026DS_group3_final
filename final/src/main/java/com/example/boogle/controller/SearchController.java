@@ -200,46 +200,6 @@ public class SearchController {
     }
 
     /** 結果頁要顯示的排名：先篩領養平台，再篩品種；記下各藏了幾個。 */
-    /** 買賣的詞（和 AbstractCommand.COMMERCE_KEYWORDS 相同，不含負面意思的「價格」以外的詞）。 */
-    static final List<String> SHOP_WORDS = List.of("購買", "買賣", "出售", "販售", "價格", "寵物店", "犬舍", "貓舍");
-
-    /** 真的在做買賣才會一直出現的詞（「價格」「購買」飼養指南也常寫，不算）。 */
-    static final List<String> STRONG_SHOP_WORDS = List.of("寵物店", "犬舍", "貓舍", "出售", "販售");
-    /** 標題像文章：飼養指南、介紹、心得。 */
-    static final java.util.regex.Pattern GUIDE_TITLE = java.util.regex.Pattern.compile(
-            "指南|教學|流程|須知|懶人包|攻略|如何|怎麼|好養|優缺點|缺點|新手|分析|介紹|心得|個性|飼養|百科|知識");
-    /** 新聞、論壇、部落格。 */
-    static final java.util.regex.Pattern NEWS_OR_FORUM = java.util.regex.Pattern.compile(
-            "news|/bbs/|ptt|dcard|blog|新聞|論壇|討論|部落格", java.util.regex.Pattern.CASE_INSENSITIVE);
-    /** 至少要出現幾次 STRONG_SHOP_WORDS。 */
-    static final int MIN_SHOP_HITS = 2;
-
-    /**
-     * 有賣這些品種的網站：不是領養平台、不是文章／新聞／論壇、有提到品種、
-     * 而且「寵物店、犬舍、貓舍、出售、販售」合計至少 MIN_SHOP_HITS 次。
-     * 依「提到品種的次數」由多到少排（品種提到越多，越可能真的在賣這個品種）。
-     */
-    static List<Tree> buySites(List<Tree> all, List<String> breeds) {
-        List<Tree> shops = new ArrayList<>();
-        Map<Tree, Integer> breedHits = new HashMap<>();
-        for (Tree t : all) {
-            // 不看 isArticle()：很多店家網站的網址也有 article（例如 /page/article_index.php），會誤判
-            if (isAdoptionPlatform(t)) continue;
-            String name = t.getName() == null ? "" : t.getName();
-            if (GUIDE_TITLE.matcher(name).find()) continue;
-            if (NEWS_OR_FORUM.matcher(t.getRoot().getUrl() + " " + name).find()) continue;
-            int b = 0, shop = 0;
-            for (String n : breeds) b += t.mentionCount(n);
-            for (String w : STRONG_SHOP_WORDS) shop += t.mentionCount(w);
-            if (b > 0 && shop >= MIN_SHOP_HITS) {
-                shops.add(t);
-                breedHits.put(t, b);
-            }
-        }
-        shops.sort((x, y) -> breedHits.get(y) - breedHits.get(x));
-        return shops;
-    }
-
     /** 有沒有網站同時提到題目字和貓狗。 */
     static boolean mentionedTogether(List<Tree> trees, List<String> words) {
         for (Tree t : trees) {
@@ -287,12 +247,10 @@ public class SearchController {
         List<String> breeds = breedNames(report);
         List<Tree> ranking = withBreeds(platforms, breeds, onlyBreed);
         model.addAttribute("breeds", breeds);
-        // 搜品種卻沒有可以領養的：改列出有賣這個品種的網站（寵物店、犬舍、貓舍）
+        // 搜品種卻沒有可以領養的：提示去全國動物收容管理系統看，或改看米克斯
         boolean breedNoAdopt = !breeds.isEmpty() && report.getAnimals().isEmpty() && !topic;
         model.addAttribute("breedNoAdopt", breedNoAdopt);
-        model.addAttribute("buySites", breedNoAdopt ? buySites(all, breeds) : List.of());
-        model.addAttribute("buyQuery", String.join(" ", breeds) + " 購買 寵物店");
-        if (breedNoAdopt) model.addAttribute("noAnimals", false);    // 改顯示購買的說明
+        if (breedNoAdopt) model.addAttribute("noAnimals", false);    // 改顯示品種的說明
         model.addAttribute("ranking", ranking);
         model.addAttribute("noPlatform", noPlatform);
         model.addAttribute("hiddenNonAdoption", all.size() - platforms.size());

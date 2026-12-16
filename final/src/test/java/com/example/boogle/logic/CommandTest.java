@@ -332,13 +332,10 @@ class CommandTest {
     }
 
     @Test
-    void breedSearchCountsShopWordsWithoutChangingScores() {
-        List<Keyword> kws = AbstractCommand.withAdoptionKeywords(new Keyword("柴犬", 1));
-        Keyword shop = kws.stream().filter(k -> k.getName().equals("犬舍")).findFirst().orElseThrow();
-        assertEquals(0.0, shop.getWeight());                         // 只數次數
+    void breedSearchAlsoLooksForAdoptableAnimals() {
         assertTrue(new TestTavilyCommand(new FakeTavily()).includeOpenData(new Keyword("柴犬", 1)), "搜品種也要查開放資料");
-        Keyword adopt = AbstractCommand.withAdoptionKeywords(new Keyword("柴犬", 1), new Keyword("領養", 1)).stream()
-                .filter(k -> k.getName().equals("犬舍")).findFirst().orElseThrow();
-        assertEquals(AbstractCommand.COMMERCE_WEIGHT, adopt.getWeight());   // 說要領養時照樣扣分
+        List<String> names = new ArrayList<>();
+        for (Keyword k : AbstractCommand.withAdoptionKeywords(new Keyword("柴犬", 1))) names.add(k.getName());
+        assertTrue(!names.contains("犬舍"), "沒說要領養時不加買賣的詞");
     }
 }
