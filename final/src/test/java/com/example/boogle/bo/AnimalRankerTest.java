@@ -81,4 +81,13 @@ class AnimalRankerTest {
         List<Animal> out = AnimalRanker.toBatches(sorted);
         assertEquals(names(sorted), names(out));                        // 只有一個來源時照原順序
     }
+
+    @Test
+    void ageFilter() {
+        Animal puppy = new Animal("小黑", "狗", null, "3個月", null, null, "https://x/1", "s", "狗");
+        Animal adult = new Animal("大黃", "狗", null, "5歲", null, null, "https://x/2", "s", "狗");
+        Animal unknown = new Animal("不知道", "狗", null, null, null, null, "https://x/3", "s", "狗");
+        assertEquals(List.of("小黑"), names(AnimalRanker.rank(List.of(puppy, adult, unknown), List.of(new Keyword("幼犬", 1)), 12)));
+        assertEquals(3, AnimalRanker.rank(List.of(puppy, adult, unknown), List.of(new Keyword("狗", 1)), 12).size());
+    }
 }

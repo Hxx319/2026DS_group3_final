@@ -49,9 +49,11 @@ public class SearchController {
                          @RequestParam(defaultValue = Facade.SIGNAL_SITES) String mode,
                          @RequestParam(required = false) String only,
                          @RequestParam(required = false) String all,
+                         @RequestParam(required = false) String age,
                          HttpSession session,
                          Model model) {
         boolean onlyBreed = "breed".equals(only);
+        model.addAttribute("age", age);
         boolean showAll = "1".equals(all);
         model.addAttribute("q", q);
         model.addAttribute("mode", mode);
@@ -63,7 +65,10 @@ public class SearchController {
         }
         // 英文、簡體、日文、韓文先轉成繁體中文（adopt dog → 領養 狗），結果頁會提示
         if (com.example.boogle.bo.Lang.changes(q)) model.addAttribute("translated", com.example.boogle.bo.Lang.toChinese(q));
-        Keyword[] keywords = parseInput(q);
+        // 「年齡」選單：在搜尋字後面補上「幼年」「成年」「老年」，之後跟直接打這些字一樣（見 bo/Age.java）
+        String ageWord = com.example.boogle.bo.Age.wordFor(age);
+        String query = ageWord == null || q.contains(ageWord) ? q : q + " " + ageWord;
+        Keyword[] keywords = parseInput(query);
         if (keywords.length == 0) {
             model.addAttribute("error", com.example.boogle.bo.Lang.toChinese(q).isBlank()
                     ? "看不懂這些符號，請輸入文字；emoji 可以用 🐶 🐱 🐾 🏠"
@@ -71,7 +76,7 @@ public class SearchController {
             return "index";
         }
         try {
-            Report report = runSearch(q, mode, keywords, session);
+            Report report = runSearch(query, mode, keywords, session);
             model.addAttribute("report", report);
             addView(report, onlyBreed, showAll, model);
         } catch (Exception e) {

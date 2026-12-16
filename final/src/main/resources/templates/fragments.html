@@ -173,6 +173,12 @@
         <option value="S" th:selected="${mode == null or mode == 'S'}">指定網站</option>
         <option value="T" th:selected="${mode == 'T'}">Tavily 搜尋</option>
     </select>
+    <select name="age" title="依年紀篩選毛孩卡片">
+        <option value="" th:selected="${age == null or age == ''}">年齡不限</option>
+        <option value="young" th:selected="${age == 'young'}">幼年（未滿 1 歲）</option>
+        <option value="adult" th:selected="${age == 'adult'}">成年（1～7 歲）</option>
+        <option value="senior" th:selected="${age == 'senior'}">老年（8 歲以上）</option>
+    </select>
     <button type="submit">搜尋</button>
     <label class="only-breed" title="搜尋字有品種（例如柴犬、英短）時有效">
         <input type="checkbox" name="only" value="breed" th:checked="${only == true}"> 只看提到品種的網站
