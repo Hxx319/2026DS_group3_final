@@ -71,7 +71,7 @@ Mac 出現 `permission denied: ./mvnw` 時，把 `./mvnw` 換成 `sh ./mvnw` 即
 | 毛孩卡片換一批 | 最多 50 隻，一次顯示 10 隻，按「換一批」換下一批（最後一批之後回到第一批）；只在瀏覽器切換，不重新搜尋。每一批同一個來源最多 5 隻（來源不夠時才放寬），第一批仍是分數最高的 | `AnimalRanker.toBatches()`、`templates/result.html` |
 | 無關的字（題目字） | 搜尋字跟領養、貓狗、縣市、品種都無關時（例如「咖啡」「iPhone」「疫苗」），改找「同時提到這個字和貓狗」的網站：題目字權重 ×3、只補狗/犬/貓、不補送養等領養詞、領養頁不加分、文章不打折、全部網站都顯示、不顯示毛孩卡片。「指定網站」都沒提到時，提示一鍵改用 Tavily 搜「咖啡 狗 貓」（不自動改，避免偷用額度）。加上領養詞（「咖啡 領養」）就照一般領養搜尋 | `AdoptionClassifier.topicWords()`、`AbstractCommand.withAdoptionKeywords()` |
 | 預先抓取（加速） | 網站啟動後在背景每 20 分鐘把「指定網站」的所有網頁、農業部開放資料（全國＋各縣市）先抓好放進快取（保留 30 分鐘），搜尋時不用再等網路。`BOOGLE_WARMUP=false` 可關掉 | `logic/Warmup.java` |
-| Q 版小狗介面 | 暖色系介面、原創 SVG Q 版小狗（三種花色，會搖尾巴、眨眼）；載入中、查無結果、標題旁都有小狗（動物卡片一律用動物本人的照片）；首頁有快速搜尋；手機版動物卡片兩欄 | `templates/fragments.html` |
+| Q 版小狗介面 | 暖色系介面、原創 SVG Q 版小狗（三種花色，會搖尾巴、眨眼）；載入中、查無結果、標題旁都有小狗（動物卡片一律用動物本人的照片）；手機版動物卡片兩欄 | `templates/fragments.html` |
 | 縣市 | 搜尋字有縣市（台中、臺中市…共 20 個，新竹、嘉義的縣市合併）時，加上權重 4 的縣市關鍵字，「台」「臺」都算；動物卡片只列該縣市的動物（看不出縣市的照常列） | `AbstractCommand.withCityKeywords()`、`bo/City.java` |
 | 可以領養的毛孩（動物卡片） | 從搜尋到的每個網站裡找出動物卡片（不需要專用程式），加上農業部動物認領養開放資料，用同一套關鍵字權重計分，取前 12 名顯示在結果頁最上方；點卡片連回原網站。已送出、已認養、助養方案、有標價的不列；同一個來源最多 6 隻 | `bo/AnimalFinder.java`、`bo/AnimalRanker.java`、`service/AdoptOpenData.java` |
 | 品種 | 搜尋字有品種（柴犬、柯基、貴賓、米克斯、英短、橘貓…共 28 種，清單在 `bo/Breed.java`）時，加上品種關鍵字：權重 4（自己寫了權重就照你寫的），別名也算（柴柴、shiba）；「柯基」「英短」也能判斷是在找狗或貓。結果頁會標示每個網站提到幾次，勾選「只看提到品種的網站」可以藏起沒提到的 | `AbstractCommand.withBreedKeywords()`、`Keyword`、`SearchController.visibleRanking()` |
