@@ -88,12 +88,31 @@ public class Node {
     public double ownScore() {
         double s = 0;
         for (Keyword k : keywords) s += k.getScore();
+        s *= topicFactor(keywords);
         // 文章的關鍵字分數打 4 折（扣分照扣）
         if (isDiscountedArticle() && s > 0) s *= ARTICLE_FACTOR;
         // 待認養列表加分
         s += adoptionBonus();
         // 只打折正分；負分（例如寵物店被扣的分）照扣
         return (offTopic && s > 0) ? s * OFF_TOPIC_FACTOR : s;
+    }
+
+    /** 搜題目字時，只提到題目字或只提到貓狗的網頁打幾折。 */
+    static final double TOPIC_ALONE_FACTOR = 0.1;
+
+    /**
+     * 搜「iphone18」這類題目字時，要找的是「同時提到 iphone18 和貓狗」的網頁：
+     * 兩邊都有提到 → 1；只有一邊 → TOPIC_ALONE_FACTOR。不是題目字搜尋 → 1。
+     */
+    static double topicFactor(List<Keyword> counted) {
+        if (!AdoptionClassifier.topicOnly(counted)) return 1;
+        java.util.Set<String> topic = new java.util.HashSet<>(AdoptionClassifier.topicWords(counted));
+        int topicHits = 0, petHits = 0;
+        for (Keyword k : counted) {
+            if (topic.contains(k.getName())) topicHits += k.getCount();
+            else if (!Species.mentionedIn(k.getName()).isEmpty()) petHits += k.getCount();
+        }
+        return topicHits > 0 && petHits > 0 ? 1 : TOPIC_ALONE_FACTOR;
     }
 
     /**

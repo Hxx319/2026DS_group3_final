@@ -200,6 +200,16 @@ public class SearchController {
     }
 
     /** 結果頁要顯示的排名：先篩領養平台，再篩品種；記下各藏了幾個。 */
+    /** 有沒有網站同時提到題目字和貓狗。 */
+    static boolean mentionedTogether(List<Tree> trees, List<String> words) {
+        for (Tree t : trees) {
+            int pets = t.mentionCount("狗") + t.mentionCount("犬") + t.mentionCount("貓");
+            if (pets == 0) continue;
+            for (String w : words) if (t.mentionCount(w) > 0) return true;
+        }
+        return false;
+    }
+
     /** 哪些詞在所有網站都沒出現（「指定網站」裡找不到時，提示改用 Tavily）。 */
     static List<String> missingEverywhere(List<Tree> trees, List<String> words) {
         List<String> missing = new ArrayList<>();
@@ -229,7 +239,8 @@ public class SearchController {
         model.addAttribute("topic", topic);
         model.addAttribute("topicWords", topicWords);
         model.addAttribute("topicMissing", topic ? missingEverywhere(all, topicWords) : List.of());
-        model.addAttribute("topicQuery", String.join(" ", topicWords) + " 狗 貓");
+        model.addAttribute("topicQuery", String.join(" ", topicWords) + " 寵物 狗 貓");
+        model.addAttribute("topicTogether", topic && mentionedTogether(all, topicWords));
         List<Tree> platforms = adoptionPlatforms(all, showAll || topic, guide);
         boolean noPlatform = platforms.isEmpty() && !all.isEmpty();
         if (noPlatform) platforms = all;                 // 一個都找不到：改成全部顯示，並在畫面上說明

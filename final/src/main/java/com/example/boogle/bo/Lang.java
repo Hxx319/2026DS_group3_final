@@ -176,7 +176,9 @@ public final class Lang {
         w.appendTail(noStop);
 
         // 「 領養 :3」這種情況（adopt:3）要把冒號接回去；多個空白合成一個
-        return noStop.toString().replaceAll("\\s+([:：])", "$1").replaceAll("\\s+", " ").strip();
+        // 「iPhone 18」「PS 5」：英文後面直接接數字的當成同一個詞（不然「18」會變成一個單獨的搜尋字）
+        return noStop.toString().replaceAll("\\s+([:：])", "$1").replaceAll("\\s+", " ")
+                .replaceAll("(?<![A-Za-z])([A-Za-z]+) (\\d+)(?![\\d:：歲個週年])", "$1$2").strip();
     }
 
     /** 搜尋字有沒有被轉換過（結果頁用來提示「已當成 … 搜尋」）。 */

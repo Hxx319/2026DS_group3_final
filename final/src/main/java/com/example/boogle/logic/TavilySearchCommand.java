@@ -49,6 +49,10 @@ public class TavilySearchCommand extends AbstractCommand {
         // 想看教學文章（例如「領養 指南」）時，不補「待認養 送養」，讓 Tavily 照常找文章
         boolean guide = com.example.boogle.bo.AdoptionClassifier.wantsGuide(java.util.Arrays.asList(keywords));
         query = withListingIntent(withAnimalContext(buildQuery(keywords)), adoption && !guide);
+        // 搜「iphone18」這類題目字：補「寵物」，讓 Tavily 多找跟寵物有關的頁面（不然只會找到手機新聞）
+        if (com.example.boogle.bo.AdoptionClassifier.topicOnly(java.util.Arrays.asList(keywords)) && !query.contains("寵物")) {
+            query = query + " 寵物";
+        }
         error = null;
         tavilySeeds = new ArrayList<>();
         addedSites = 0;

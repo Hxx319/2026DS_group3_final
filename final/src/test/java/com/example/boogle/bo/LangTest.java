@@ -93,4 +93,11 @@ class LangTest {
         assertEquals("導盲犬 領養", Lang.toChinese("🦮 領養"));
         assertEquals("狗", Lang.toChinese("🐕‍🦺"));
     }
+
+    @Test
+    void wordAndNumberStayTogether() {
+        assertEquals("iPhone18", Lang.toChinese("iPhone 18"));
+        assertEquals("iphone18 狗", Lang.toChinese("iphone18 dog"));
+        assertEquals("領養:3 狗", Lang.toChinese("adopt:3 dog"));
+    }
 }
