@@ -1,7 +1,5 @@
 package com.example.boogle.service;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -49,6 +47,19 @@ public final class AdoptOpenData {
             AREA_CODES.put((String) row[0], codes);
         }
     }
+    /** 全國資料第一頁的網址。 */
+    static final String BASE = API + "&$top=" + TOP;
+
+    /** 背景預先抓取要抓的網址：全國第一頁＋每個縣市代碼一頁（搜尋時用的就是這些網址，抓過就在快取裡）。 */
+    public static List<String> warmUrls() {
+        List<String> urls = new ArrayList<>();
+        urls.add(BASE);
+        for (List<Integer> codes : AREA_CODES.values()) {
+            for (int code : codes) urls.add(BASE + "&animal_area_pkid=" + code);
+        }
+        return urls;
+    }
+
     /** 指定縣市卻查不到時，最多再往後翻幾頁全國資料（每頁 TOP 筆）來找。 */
     static final int MAX_PAGES = 3;
 
@@ -64,11 +75,8 @@ public final class AdoptOpenData {
      * 不先篩縣市的話，全國最新的 300 筆裡可能一隻桃園的都沒有，結果頁就沒有卡片。
      */
     public static List<Animal> fetch(HTMLHandler h, Set<Species> wanted, String city) {
-        String base = API + "&$top=" + TOP;
-        if (wanted != null && wanted.size() == 1) {
-            String kind = wanted.contains(Species.DOG) ? "狗" : "貓";
-            base += "&animal_kind=" + URLEncoder.encode(kind, StandardCharsets.UTF_8);
-        }
+        // 狗貓一起抓、之後由 AnimalRanker 篩：網址比較少，背景預先抓取（Warmup）才抓得完
+        String base = BASE;
         try {
             if (city == null) return log(parse(download(h, base)), "全國", wanted);
             List<Animal> found = new ArrayList<>();

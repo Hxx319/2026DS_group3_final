@@ -125,4 +125,17 @@ class AdoptOpenDataTest {
         assertEquals(1, h.urls.size());
         assertTrue(!h.urls.get(0).contains("animal_area_pkid"));
     }
+
+    @Test
+    void warmUrlsAreExactlyTheUrlsSearchesUse() {
+        List<String> warm = AdoptOpenData.warmUrls();
+        assertEquals(1 + 22, warm.size());                          // 全國＋22 個縣市代碼（新竹、嘉義各兩個）
+        assertEquals(warm.size(), new java.util.HashSet<>(warm).size());
+        RecordingHtml h = new RecordingHtml();
+        AdoptOpenData.fetch(h, java.util.EnumSet.of(com.example.boogle.bo.Species.CAT), "台北");
+        assertTrue(warm.contains(h.urls.get(0)), "搜尋用的網址要在預先抓取的清單裡，才會從快取拿");
+        h.urls.clear();
+        AdoptOpenData.fetch(h, java.util.EnumSet.of(com.example.boogle.bo.Species.DOG));
+        assertTrue(warm.contains(h.urls.get(0)));
+    }
 }
