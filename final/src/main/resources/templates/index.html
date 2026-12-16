@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 負責：D（前端）。首頁：搜尋框、模式選擇、快速搜尋、輸入語法說明 -->
+<!-- 負責：D（前端）。首頁：搜尋框、模式選擇、輸入語法說明 -->
 <html xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments :: head('Boogle 領養狗貓搜尋')}"></head>
 <body>
@@ -14,12 +14,6 @@
                    background:var(--card); border-radius:28px; box-shadow:var(--shadow); padding:16px 18px; margin-top:22px; }
     .search-card input[type=text] { width:440px; padding:13px 22px; font-size:18px; }
     .options { margin-top:12px; display:flex; gap:16px; justify-content:center; flex-wrap:wrap; }
-    .quick { margin-top:18px; }
-    .quick a { display:inline-flex; align-items:center; gap:6px; margin:4px; padding:6px 14px; border-radius:999px;
-               background:var(--card); box-shadow:var(--shadow); text-decoration:none; color:var(--ink);
-               font-size:14px; transition:transform .12s; }
-    .quick a:hover { transform:translateY(-2px); color:var(--brand-dark); }
-    .quick a svg { width:14px; height:14px; }
     .tips { max-width:720px; margin:30px auto 0; text-align:left; background:var(--card); border-radius:20px;
             box-shadow:var(--shadow); padding:4px 20px; font-size:14px; color:var(--gray); }
     .tips summary { padding:12px 0; font-weight:700; color:var(--ink); font-size:15px; }
@@ -62,13 +56,6 @@
             </label>
         </div>
     </form>
-
-    <div class="quick">
-        <a th:each="term : ${#strings.arraySplit('領養狗,台北 領養貓,柴犬 領養,領養 指南,adopt cat,领养 猫', ',')}"
-           th:href="@{/search(q=${term}, mode='S')}" data-loading="true">
-            <svg th:replace="~{fragments :: paw}"></svg><span th:text="${term}"></span>
-        </a>
-    </div>
 
     <details class="tips">
         <summary>搜尋小技巧</summary>

@@ -219,25 +219,33 @@ public class HTMLHandler {
                     if (status >= 300 && status < 400) {
                         // 轉址：目標一樣要是 http(s)，而且（部署時）不能是內部網路
                         String location = response.headers().firstValue("Location").orElse(null);
-                        if (location == null) return "";
+                        if (location == null) return fail(url, "轉址沒有目的地 " + status);
                         target = target.resolve(location.strip());
-                        if (!allowed(target)) return "";
+                        if (!allowed(target)) return fail(url, "轉到不允許的網址 " + target);
                         continue;
                     }
-                    if (status < 200 || status >= 300) return "";
+                    if (status < 200 || status >= 300) return fail(url, "HTTP " + status + (status == 403 ? "（被網站擋）" : ""));
                     String contentType = response.headers().firstValue("Content-Type").orElse("");
-                    if (!isTextType(contentType)) return "";            // 圖片、影片、壓縮檔…不讀
+                    if (!isTextType(contentType)) return "";            // 圖片、影片、壓縮檔…不讀（不算失敗）
                     byte[] bytes = body.readNBytes(maxBytes);             // 最多讀 maxBytes
                     return new String(bytes, detectCharset(contentType, bytes));
                 }
             }
-            return "";                                                   // 轉址太多次
+            return fail(url, "轉址太多次");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return "";
+        } catch (java.net.http.HttpTimeoutException e) {
+            return fail(url, "逾時（" + timeoutSec + " 秒）");
         } catch (IOException | IllegalArgumentException e) {
-            return "";
+            return fail(url, e.getClass().getSimpleName() + (e.getMessage() == null ? "" : "：" + e.getMessage()));
         }
+    }
+
+    /** 下載失敗：在終端機（Render 的 Logs）留一行原因，回傳空字串。 */
+    private static String fail(String url, String reason) {
+        System.err.println("[下載失敗] " + reason + "：" + url);
+        return "";
     }
 
     /** HTTP header 優先，其次 HTML meta（含 http-equiv），最後 UTF-8。 */
