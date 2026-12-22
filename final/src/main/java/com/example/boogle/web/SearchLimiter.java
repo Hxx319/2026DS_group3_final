@@ -34,10 +34,10 @@ public class SearchLimiter {
         Deque<Long> mine = byIp.computeIfAbsent(ip == null ? "?" : ip, k -> new ArrayDeque<>());
         drop(mine, now - HOUR_MS);
         if (perDay > 0 && all.size() >= perDay) {
-            return new Result(false, "今天的 Tavily 搜尋次數已經用完（全站每天 " + perDay + " 次），請改用「指定網站」模式。");
+            return new Result(false, "今天的 Tavily 搜尋次數已經用完（全站每天 " + perDay + " 次），請明天再試。");
         }
         if (perHour > 0 && mine.size() >= perHour) {
-            return new Result(false, "你這一小時已經搜尋 " + perHour + " 次了，請稍後再試，或改用「指定網站」模式。");
+            return new Result(false, "你這一小時已經搜尋 " + perHour + " 次了，請稍後再試。");
         }
         mine.addLast(now);
         all.addLast(now);

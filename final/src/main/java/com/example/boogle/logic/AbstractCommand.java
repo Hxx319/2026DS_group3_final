@@ -36,7 +36,7 @@ import com.example.boogle.service.HTMLHandler;
  *  - invokeAll() 設總時限 BUILD_TIMEOUT_SEC，時間到還沒建完的網站會被取消；
  *  - 某個網站丟出例外或逾時，只印出錯誤、不放進排名，其他網站照常處理。
  *
- * 負責：C（搜尋流程）    對應報告：3.4 Task › AbstractCommand & SearchKeywordCommand
+ * 負責：C（搜尋流程）    對應報告：3.4 Task › AbstractCommand
  *
  * TODO(C)
  *  [x] 步驟 2 改成多個網站平行建樹（ExecutorService），一個網站慢或失敗不拖住其他網站
@@ -82,12 +82,6 @@ public abstract class AbstractCommand {
     static final List<String> DOG_KEYWORDS = List.of("狗", "犬");
     /** 找貓時補的詞。 */
     static final List<String> CAT_KEYWORDS = List.of("貓");
-    /**
-     * 搜尋字含這些詞，代表使用者想「領養」，這時才對買賣寵物的網站扣分。
-     * 只搜「狗 貓」的人可能也想看寵物店，不扣分。
-     */
-    static final List<String> ADOPTION_INTENT = List.of("領養", "認養", "送養", "收養", "收容", "流浪", "動物之家", "中途", "浪浪");
-
     /**
      * 買賣寵物的詞，搜尋領養時以負權重扣分：找領養的人不想看到寵物店和犬舍。
      * 每個詞一頁最多算 10 次（Keyword.MAX_COUNTED），所以一頁最多扣 7 × 10 × 2 = 140 分。
@@ -176,7 +170,8 @@ public abstract class AbstractCommand {
      * 中文沒有空格斷詞，「台北領養狗」只會變成一個關鍵字；如果只用使用者打的字計分，
      * 大部分網站都會 0 分，排名就等於搜尋引擎原本的順序。
      * 搜尋字提到貓就補貓的詞、提到狗就補狗的詞（見 adoptionKeywordsFor）。
-     * 搜尋字有領養相關的詞時（見 ADOPTION_INTENT），再補上買賣寵物的扣分詞，讓寵物店排到最後。
+     * 領養是內建的：使用者只打「狗」「柴犬」「台北」也算搜尋領養（見 wantsAdoption），
+     * 會再補上買賣寵物的扣分詞，讓寵物店排到最後。
      * 使用者自己寫了同名的詞（例如 送養:3、價格:0）時，以使用者的權重為準。
      */
     static List<Keyword> withAdoptionKeywords(Keyword... keywords) {
@@ -264,13 +259,15 @@ public abstract class AbstractCommand {
         return result;
     }
 
-    /** 使用者打的正權重關鍵字裡，有沒有領養相關的詞（例如「領養狗」「流浪狗」也算）。 */
+    /**
+     * 這次是不是搜尋領養。領養內建在網站裡，使用者不用自己打「領養」：
+     * 只要有正權重的關鍵字就算，例如「狗」「柴犬」「台北 貓」。
+     * 唯一的例外是「咖啡」「iPhone」這類題目字（見 AdoptionClassifier.topicOnly）；
+     * 想要連題目字也當成領養搜尋，再加上「領養」即可（「咖啡 領養」）。
+     */
     static boolean wantsAdoption(Keyword... keywords) {
         for (Keyword k : keywords) {
-            if (k.getWeight() <= 0) continue;
-            for (String word : ADOPTION_INTENT) {
-                if (k.getName().contains(word)) return true;
-            }
+            if (k.getWeight() > 0) return !AdoptionClassifier.topicOnly(java.util.Arrays.asList(keywords));
         }
         return false;
     }
@@ -375,6 +372,6 @@ public abstract class AbstractCommand {
 
     /** 顯示在畫面上的資料來源。 */
     protected String sourceName() {
-        return "指定網站";
+        return "常用領養網站";
     }
 }

@@ -34,10 +34,6 @@
     <form th:action="@{/search}" method="get" data-loading="true">
         <div class="search-card">
             <input type="text" name="q" th:value="${q}" autofocus>
-            <select name="mode">
-                <option value="S" th:selected="${mode == null or mode == 'S'}">指定網站</option>
-                <option value="T" th:selected="${mode == 'T'}">Tavily 搜尋</option>
-            </select>
             <select name="age" title="依年紀篩選毛孩卡片">
                 <option value="" th:selected="${age == null or age == ''}">年齡不限</option>
                 <option value="young" th:selected="${age == 'young'}">幼年（未滿 1 歲）</option>
@@ -60,13 +56,13 @@
     <details class="tips">
         <summary>搜尋小技巧</summary>
         <ul>
-            <li><b>指定網站</b>：對 7 個網站排名，含貓咪送養與寵物店兩個對照組（快）；<b>Tavily 搜尋</b>：先用 Tavily 找網站再排名（慢，會用到額度）</li>
+            <li>先用 Tavily 找網站，再加上常用領養網站一起重新排名，可能需要數十秒</li>
             <li>空白分隔多個關鍵字；<code>送養:3</code> 自訂權重；<code>販售:-1</code> 負權重（扣分）</li>
             <li>英文、簡體、日文、韓文也可以搜：<code>adopt dog</code>、<code>领养猫</code>、<code>里親 猫</code>、<code>강아지 입양</code> 會自動轉成繁體中文關鍵字</li>
             <li>地區：縣市（台中）、大區域（北部、雙北、桃竹苗、雲嘉南、花東、離島…）、行政區或鄉鎮（板橋、內湖、鳳山）都認得；按「📍 我附近」用你的位置找最近的縣市</li>
             <li>「年齡」選單或直接打字都能依年紀篩選毛孩：<code>幼犬</code>、<code>成貓</code>、<code>老狗</code>、<code>3歲以下</code>、<code>8歲以上</code>（看不出年紀的不顯示）</li>
             <li>搜尋字有「貓」就找貓、有「狗」或「犬」就找狗，都沒寫就兩種都找</li>
-            <li>搜尋字有領養、送養、流浪這類詞時，寵物店和犬舍會被扣分</li>
+            <li>領養已經內建，不用自己輸入「領養」：直接打 <code>狗</code>、<code>柴犬</code>、<code>台北 貓</code> 就會找可以領養的平台和毛孩，寵物店和犬舍會被扣分</li>
             <li>結果預設只顯示可以領養的平台；搜尋字有「指南、教學、流程、須知」這類詞時，教學文章也會出現；想看全部，勾選「顯示全部網站」</li>
             <li>搜尋字有品種（柴犬、柯基、貴賓、米克斯、英短、橘貓…）時，提到該品種的網站會加分，別名也算（柴柴、shiba）</li>
             <li>含空白的詞用引號包起來：<code>"流浪 動物"</code>、<code>「流浪 動物」</code></li>

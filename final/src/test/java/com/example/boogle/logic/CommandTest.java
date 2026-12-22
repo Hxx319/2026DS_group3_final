@@ -93,6 +93,7 @@ class CommandTest {
     void facadeRejectsUnknownSignal() {
         Facade f = new Facade(new FakeTavily());
         assertThrows(IllegalArgumentException.class, () -> f.execute("X", new Keyword("狗", 1)));
+        assertThrows(IllegalArgumentException.class, () -> f.execute("S", new Keyword("狗", 1)));   // 「指定網站」模式已拿掉
         assertThrows(IllegalArgumentException.class, () -> f.execute("", new Keyword("狗", 1)));
         assertThrows(IllegalArgumentException.class, () -> f.execute(null, new Keyword("狗", 1)));
     }
@@ -101,8 +102,8 @@ class CommandTest {
     void tavilyQueryUsesOnlyPositiveKeywordsAndKeepsOriginalOrder() {
         FakeTavily tavily = new FakeTavily();
         Report r = new TestTavilyCommand(tavily).execute(new Keyword("狗", 1), new Keyword("販售", -1));
-        assertEquals("狗", tavily.lastQuery);
-        assertEquals(8, r.getRanking().size());                       // 只取前 8 筆
+        assertEquals("狗 待認養 送養", tavily.lastQuery);              // 領養內建：沒打「領養」也會補；負權重的詞不放進查詢
+        assertEquals(8, r.getOriginalOrder().size());                 // Tavily 只取前 8 筆
         assertEquals("http://localhost:1/1", r.getOriginalOrder().get(0).getUrl());
         assertEquals("結果 1", r.getOriginalOrder().get(0).getName());
     }
@@ -190,13 +191,19 @@ class CommandTest {
     }
 
     @Test
-    void petShopIsOnlyPenalisedWhenSearchingForAdoption() {
+    void adoptionIsBuiltInWithoutTypingIt() {
         List<String> names = new ArrayList<>();
         for (Keyword k : AbstractCommand.withAdoptionKeywords(new Keyword("狗", 1), new Keyword("貓", 1))) {
             names.add(k.getName());
         }
-        assertEquals(List.of("狗", "貓", "犬", "送養", "動物之家", "收容", "流浪動物"), names);   // 沒有扣分詞
-        assertTrue(AbstractCommand.wantsAdoption(new Keyword("流浪狗", 1)));
+        assertEquals(List.of("狗", "貓", "犬", "送養", "動物之家", "收容", "流浪動物",
+                "購買", "買賣", "出售", "販售", "價格", "寵物店", "犬舍", "貓舍"), names);
+        for (String word : List.of("狗", "柴犬", "台北", "板橋", "幼犬", "黑色", "流浪狗")) {
+            assertTrue(AbstractCommand.wantsAdoption(new Keyword(word, 1)), word);
+        }
+        assertFalse(AbstractCommand.wantsAdoption(new Keyword("咖啡", 1)));          // 跟寵物無關的題目字不算
+        assertTrue(AbstractCommand.wantsAdoption(new Keyword("咖啡", 1), new Keyword("領養", 1)));
+        assertFalse(AbstractCommand.wantsAdoption());                                // 沒有關鍵字
         assertFalse(AbstractCommand.wantsAdoption(new Keyword("領養", -1)));         // 負權重不算
     }
 
@@ -214,7 +221,7 @@ class CommandTest {
     void adoptionSearchAlsoRanksTrustedAdoptionSites() {
         FakeTavily tavily = new FakeTavily();
         Report r = new TestTavilyCommand(tavily).execute(new Keyword("領養", 1), new Keyword("狗", 1));
-        int trusted = SearchKeywordCommand.ADOPTION_SITES.size();
+        int trusted = AdoptionSites.COMMON.size();
         assertEquals(TavilySearchCommand.MAX_RESULTS + trusted, r.getRanking().size());
         assertEquals(TavilySearchCommand.MAX_RESULTS, r.getOriginalOrder().size());   // 原本的順序只放 Tavily 的結果
         assertTrue(r.getSource().endsWith("＋ " + trusted + " 個常用領養網站"));
@@ -222,8 +229,8 @@ class CommandTest {
 
     @Test
     void catAdoptionSearchAlsoAddsCatAdoptionSites() {
-        int dogAndBoth = SearchKeywordCommand.ADOPTION_SITES.size();
-        int cat = SearchKeywordCommand.CAT_ADOPTION_SITES.size();
+        int dogAndBoth = AdoptionSites.COMMON.size();
+        int cat = AdoptionSites.CAT.size();
         assertEquals(dogAndBoth, TavilySearchCommand.trustedSites(new Keyword("領養狗", 1)).size());
         assertEquals(dogAndBoth + cat, TavilySearchCommand.trustedSites(new Keyword("領養貓", 1)).size());
         assertEquals(dogAndBoth + cat, TavilySearchCommand.trustedSites(new Keyword("領養", 1)).size()); // 狗貓都找
@@ -233,10 +240,19 @@ class CommandTest {
     }
 
     @Test
-    void nonAdoptionSearchKeepsTavilyResultsAndQueryAsTyped() {
+    void searchWithoutAdoptionWordGivesTheSameSitesAsWithIt() {
         FakeTavily tavily = new FakeTavily();
         Report r = new TestTavilyCommand(tavily).execute(new Keyword("狗", 1), new Keyword("貓", 1));
-        assertEquals("狗 貓", tavily.lastQuery);
+        assertEquals("狗 貓 待認養 送養", tavily.lastQuery);
+        assertEquals(TavilySearchCommand.MAX_RESULTS + AdoptionSites.COMMON.size()
+                + AdoptionSites.CAT.size(), r.getRanking().size());
+    }
+
+    @Test
+    void topicSearchDoesNotAddAdoptionSites() {
+        FakeTavily tavily = new FakeTavily();
+        Report r = new TestTavilyCommand(tavily).execute(new Keyword("咖啡", 1), new Keyword("狗", 1));
+        assertEquals("咖啡 狗 寵物", tavily.lastQuery);
         assertEquals(TavilySearchCommand.MAX_RESULTS, r.getRanking().size());
     }
 
@@ -336,6 +352,6 @@ class CommandTest {
         assertTrue(new TestTavilyCommand(new FakeTavily()).includeOpenData(new Keyword("柴犬", 1)), "搜品種也要查開放資料");
         List<String> names = new ArrayList<>();
         for (Keyword k : AbstractCommand.withAdoptionKeywords(new Keyword("柴犬", 1))) names.add(k.getName());
-        assertTrue(!names.contains("犬舍"), "沒說要領養時不加買賣的詞");
+        assertTrue(names.contains("犬舍"), "領養內建：只打品種也會對買賣的詞扣分");
     }
 }

@@ -46,7 +46,9 @@ public class AccessFilter implements Filter {
             return;
         }
 
-        if ("/search".equals(path) && "T".equals(request.getParameter("mode"))) {
+        // 每次搜尋都會呼叫 Tavily，所以都算次數；沒輸入關鍵字的不算
+        String q = request.getParameter("q");
+        if ("/search".equals(path) && q != null && !q.isBlank()) {
             SearchLimiter.Result r = limiter.tryAcquire(clientIp(request), System.currentTimeMillis());
             if (!r.allowed()) {
                 reply(response, 429, r.reason());
