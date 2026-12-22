@@ -4,13 +4,13 @@
 <head th:replace="~{fragments :: head('搜尋結果')}"></head>
 <body>
 <div class="wrap">
-    <form th:replace="~{fragments :: searchForm(${q}, ${mode})}"></form>
+    <form th:replace="~{fragments :: searchForm(${q})}"></form>
 
     <!-- 例外：搜尋服務掛掉等 -->
     <div th:if="${error}" class="message error">
         <svg th:replace="~{fragments :: puppy('snow')}"></svg>
         <div><div th:text="${error}"></div>
-        <p style="margin:8px 0 0;"><a th:href="@{/}">回首頁</a>　或改選「指定網站」模式再試一次。</p></div>
+        <p style="margin:8px 0 0;"><a th:href="@{/}">回首頁</a>，稍後再試一次。</p></div>
     </div>
 
     <div th:if="${report != null}"
@@ -19,7 +19,7 @@
         <div th:if="${unavailable}" class="message error">
             <svg th:replace="~{fragments :: puppy('snow')}"></svg>
             <div><div th:text="${report.source}"></div>
-            <p style="margin:8px 0 0;">再按一次搜尋重試，或改選「指定網站」模式。</p></div>
+            <p style="margin:8px 0 0;">請稍後再按一次搜尋重試。</p></div>
         </div>
 
         <!-- 外文或簡體的搜尋字：告訴使用者實際用哪些中文關鍵字搜尋 -->
@@ -33,7 +33,7 @@
             ｜<span th:text="${#lists.size(ranking)}"></span> 個網站
             <span th:if="${hiddenNonAdoption > 0}">
                 （已隱藏 <span th:text="${hiddenNonAdoption}"></span> <span th:text="${guide} ? '個非領養、非教學網站' : '個文章或非領養網站'"></span>，
-                <a th:href="@{/search(q=${q}, mode=${mode}, all='1')}">顯示全部</a>）
+                <a th:href="@{/search(q=${q}, all='1')}">顯示全部</a>）
             </span>
             <span th:if="${noPlatform}">（找不到可以確定是領養平台的網站，以下顯示全部結果）</span>
             <span th:if="${hiddenCount > 0}" th:text="'（已隱藏 ' + ${hiddenCount} + ' 個沒提到品種的網站）'"></span>
@@ -79,19 +79,15 @@
             </div>
         </div>
 
-        <!-- 搜「咖啡」這類跟領養無關的字：說明這次找的是什麼；指定網站裡都沒提到時，提供一鍵改用 Tavily -->
+        <!-- 搜「咖啡」這類跟領養無關的字：說明這次找的是什麼 -->
         <div th:if="${topic}" class="notice" style="background:#eef3fb; color:#2a4d7a;">
             <svg th:replace="~{fragments :: paw}"></svg>
             <span th:if="${#lists.isEmpty(topicMissing) and topicTogether}">「<b th:text="${#strings.listJoin(topicWords, '、')}"></b>」跟領養沒有直接關係，
                 這次找的是同時提到它和貓狗的網站（不只領養平台）。</span>
             <span th:if="${#lists.isEmpty(topicMissing) and !topicTogether}">有網站提到「<b th:text="${#strings.listJoin(topicWords, '、')}"></b>」，
-                但沒有網站同時提到貓狗，所以下面的結果跟寵物關係不大。
-                <a th:if="${mode != 'T'}" th:href="@{/search(q=${topicQuery}, mode='T')}" data-loading="true">
-                    用 Tavily 找「<span th:text="${topicQuery}"></span>」 →</a></span>
+                但沒有網站同時提到貓狗，所以下面的結果跟寵物關係不大。</span>
             <span th:unless="${#lists.isEmpty(topicMissing)}">這些網站都沒有提到「<b th:text="${#strings.listJoin(topicMissing, '、')}"></b>」。
-                <a th:if="${mode != 'T'}" th:href="@{/search(q=${topicQuery}, mode='T')}" data-loading="true">
-                    用 Tavily 找「<span th:text="${topicQuery}"></span>」 →</a>
-                <span th:if="${mode == 'T'}">換個說法，或在後面加上「狗」「貓」試試。</span></span>
+                換個說法，或在後面加上「狗」「貓」試試。</span>
         </div>
 
         <!-- 搜品種卻沒有可以領養的：提示去全國動物收容管理系統看，或改看米克斯 -->
@@ -100,7 +96,7 @@
             <span>目前沒有找到可以領養的「<b th:text="${#strings.listJoin(breeds, '、')}"></b>」。可以到
                 <a href="https://www.pet.gov.tw/AnimalApp/AnnounceMent.aspx?PageType=Adopt" target="_blank" rel="noopener">全國動物收容管理系統</a>
                 看最新的認養公告，或改看
-                <a th:href="@{/search(q='米克斯 領養', mode=${mode != null ? mode : 'S'})}" data-loading="true">米克斯</a>，牠們一樣很可愛。</span>
+                <a th:href="@{/search(q='米克斯')}" data-loading="true">米克斯</a>，牠們一樣很可愛。</span>
         </div>
 
         <!-- 搜尋領養卻沒有符合的毛孩（例如這個縣市目前剛好沒有開放認養的狗） -->
@@ -114,7 +110,7 @@
         <!-- 例外：查無結果 -->
         <div th:if="${#lists.isEmpty(report.ranking) and !unavailable}" class="message empty">
             <svg th:replace="~{fragments :: puppy('peek')}"></svg>
-            <div>小狗找了一圈，沒有找到結果。<br>換幾個關鍵字，或改用另一種搜尋模式試試。</div>
+            <div>小狗找了一圈，沒有找到結果。<br>換幾個關鍵字試試。</div>
         </div>
         <div th:if="${#lists.isEmpty(ranking) and !#lists.isEmpty(report.ranking)}" class="message empty">
             <svg th:replace="~{fragments :: puppy('peek')}"></svg>
@@ -126,7 +122,7 @@
             <div class="toolbar">
                 <button type="button" class="plain" onclick="toggleAll(true)">全部展開</button>
                 <button type="button" class="plain" onclick="toggleAll(false)">全部收合</button>
-                <a th:href="@{/compare(q=${q}, mode=${mode})}">和搜尋引擎原本的順序對照 →</a>
+                <a th:href="@{/compare(q=${q})}">和搜尋引擎原本的順序對照 →</a>
             </div>
             <h3 style="margin-top:6px;"><svg th:replace="~{fragments :: puppy('choco')}"></svg>網站排名</h3>
             <div class="results">
@@ -177,7 +173,7 @@
         <div class="related" th:unless="${#lists.isEmpty(report.relatedTerms)}">
             <h3><svg th:replace="~{fragments :: puppy('snow')}"></svg>相關搜尋</h3>
             <a th:each="term : ${report.relatedTerms}" th:text="${term}" data-loading="true"
-               th:href="@{/search(q=${term}, mode='T')}"></a>
+               th:href="@{/search(q=${term})}"></a>
         </div>
     </div>
 </div>

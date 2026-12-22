@@ -4,7 +4,7 @@
 <head th:replace="~{fragments :: head('排名對照')}"></head>
 <body>
 <div class="wrap">
-    <form th:replace="~{fragments :: searchForm(${q}, ${mode})}"></form>
+    <form th:replace="~{fragments :: searchForm(${q})}"></form>
 
     <div th:if="${error}" class="message error">
         <div th:text="${error}"></div>
@@ -13,7 +13,7 @@
 
     <div th:if="${report != null}">
         <p class="meta">
-            <a th:href="@{/search(q=${q}, mode=${mode})}">← 回到搜尋結果</a>
+            <a th:href="@{/search(q=${q})}">← 回到搜尋結果</a>
             ｜來源：<span th:text="${report.source}"></span>
         </p>
         <div th:if="${#lists.isEmpty(report.ranking)}" class="message empty">

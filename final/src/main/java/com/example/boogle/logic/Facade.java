@@ -14,7 +14,6 @@ import com.example.boogle.service.TavilySearchService;
  */
 @Service
 public class Facade {
-    public static final String SIGNAL_SITES = "S";   // 指定網站
     public static final String SIGNAL_TAVILY = "T";  // Tavily 搜尋
 
     private final TavilySearchService tavily;
@@ -32,7 +31,6 @@ public class Facade {
         // 每次搜尋都 new 一個 Command：Command 內有本次搜尋的狀態，多人同時搜尋才不會互相干擾
         AbstractCommand command;
         switch (Character.toUpperCase(signal.charAt(0))) {
-            case 'S': command = new SearchKeywordCommand();      break;  // 指定網站
             case 'T': command = new TavilySearchCommand(tavily); break;  // Tavily 搜尋
             default:  throw new IllegalArgumentException("未知的搜尋模式：" + signal);
         }

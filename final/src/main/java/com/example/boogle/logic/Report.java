@@ -17,13 +17,13 @@ public class Report {
     private final List<Tree> ranking;
     // 相關搜尋
     private final List<String> relatedTerms;
-    // 資料來源，例如「指定網站」或「Tavily 搜尋「領養狗」」
+    // 資料來源，例如「Tavily 搜尋「領養狗」」
     private final String source;
     // 這次用到的關鍵字與權重
     private final List<Keyword> keywords;
     // 耗時（毫秒）
     private final long elapsedMs;
-    // 搜尋引擎（或指定網站）原本的順序，給對照頁和 Precision@5 用
+    // 搜尋引擎原本的順序，給對照頁和 Precision@5 用
     private final List<Seed> originalOrder;
     // 可以領養的動物（依權重排好的前幾名），結果頁最上方的卡片
     private final List<Animal> animals;

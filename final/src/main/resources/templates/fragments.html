@@ -194,13 +194,9 @@
 </svg>
 
 <!-- 搜尋列：結果頁、對照頁共用 -->
-<form th:fragment="searchForm(q, mode)" th:action="@{/search}" method="get" data-loading="true" class="topbar">
+<form th:fragment="searchForm(q)" th:action="@{/search}" method="get" data-loading="true" class="topbar">
     <a class="logo" th:href="@{/}"><svg th:replace="~{fragments :: puppy('')}"></svg>Boogle</a>
     <input type="text" name="q" th:value="${q}">
-    <select name="mode">
-        <option value="S" th:selected="${mode == null or mode == 'S'}">指定網站</option>
-        <option value="T" th:selected="${mode == 'T'}">Tavily 搜尋</option>
-    </select>
     <select name="age" title="依年紀篩選毛孩卡片">
         <option value="" th:selected="${age == null or age == ''}">年齡不限</option>
         <option value="young" th:selected="${age == 'young'}">幼年（未滿 1 歲）</option>

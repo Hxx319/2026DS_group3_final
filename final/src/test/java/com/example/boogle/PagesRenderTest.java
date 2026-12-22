@@ -46,6 +46,7 @@ class PagesRenderTest {
         assertTrue(html.contains("Boogle"));
         assertTrue(html.contains("class=\"puppy"), "首頁要有 Q 版小狗");
         assertTrue(html.contains("搜尋小技巧"));
+        assertTrue(!html.contains("指定網站") && !html.contains("name=\"mode\""), "只剩一種搜尋，不需要選模式");
     }
 
     @Test
@@ -90,7 +91,7 @@ class PagesRenderTest {
     @Test
     void unrelatedWordSearchesForItWithCatsAndDogs() throws Exception {
         String html = get("/search?q=" + q("咖啡"));
-        assertTrue(html.contains("咖啡 寵物 狗 貓") || html.contains("跟領養沒有直接關係"), "要說明這次找的是咖啡＋貓狗");
+        assertTrue(html.contains("這些網站都沒有提到") || html.contains("跟領養沒有直接關係"), "要說明有沒有找到咖啡＋貓狗");
     }
 
     @Test

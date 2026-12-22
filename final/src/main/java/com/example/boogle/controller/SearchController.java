@@ -22,7 +22,7 @@ import jakarta.servlet.http.HttpSession;
 
 /**
  * SearchController：網頁版的前端控制器，取代報告裡 Swing 版的 ViewControl＋Mediator。
- * 取得使用者輸入的關鍵字與模式（signal），交給 Facade，再把 Report 放進網頁。
+ * 取得使用者輸入的關鍵字，交給 Facade，再把 Report 放進網頁。
  *
  * 負責：D（前端）    對應報告：3.5 Presentation Layer
  */
@@ -46,7 +46,6 @@ public class SearchController {
 
     @GetMapping("/search")
     public String search(@RequestParam(defaultValue = "") String q,
-                         @RequestParam(defaultValue = Facade.SIGNAL_SITES) String mode,
                          @RequestParam(required = false) String only,
                          @RequestParam(required = false) String all,
                          @RequestParam(required = false) String age,
@@ -56,7 +55,6 @@ public class SearchController {
         model.addAttribute("age", age);
         boolean showAll = "1".equals(all);
         model.addAttribute("q", q);
-        model.addAttribute("mode", mode);
         model.addAttribute("only", onlyBreed);
         model.addAttribute("showAll", showAll);
         if (q.isBlank()) {
@@ -76,7 +74,7 @@ public class SearchController {
             return "index";
         }
         try {
-            Report report = runSearch(query, mode, keywords, session);
+            Report report = runSearch(query, keywords, session);
             model.addAttribute("report", report);
             addView(report, onlyBreed, showAll, model);
         } catch (Exception e) {
@@ -95,17 +93,15 @@ public class SearchController {
     /** 對照頁：左邊是搜尋引擎原本的順序，右邊是我們的排名。 */
     @GetMapping("/compare")
     public String compare(@RequestParam(defaultValue = "") String q,
-                          @RequestParam(defaultValue = Facade.SIGNAL_SITES) String mode,
                           HttpSession session,
                           Model model) {
         model.addAttribute("q", q);
-        model.addAttribute("mode", mode);
         Keyword[] keywords = parseInput(q);
         if (keywords.length == 0) {
             return "redirect:/";
         }
         try {
-            Report report = runSearch(q, mode, keywords, session);
+            Report report = runSearch(q, keywords, session);
             model.addAttribute("report", report);
             model.addAttribute("originalRank", originalRanks(report));
         } catch (Exception e) {
@@ -115,21 +111,19 @@ public class SearchController {
     }
 
     /**
-     * 執行搜尋。同一個瀏覽器剛搜過一模一樣的 q 和 mode 時，直接用上次的結果，
+     * 執行搜尋。同一個瀏覽器剛搜過一模一樣的 q 時，直接用上次的結果，
      * 這樣從結果頁切到對照頁不會再打一次 Tavily（省額度、也不用再等）。
      */
-    private Report runSearch(String q, String mode, Keyword[] keywords, HttpSession session) {
+    private Report runSearch(String q, Keyword[] keywords, HttpSession session) {
         Report cached = (Report) session.getAttribute("lastReport");
-        if (cached != null && q.equals(session.getAttribute("lastQ"))
-                && mode.equals(session.getAttribute("lastMode"))) {
+        if (cached != null && q.equals(session.getAttribute("lastQ"))) {
             return cached;
         }
-        Report report = facade.execute(mode, keywords);
+        Report report = facade.execute(Facade.SIGNAL_TAVILY, keywords);
         // 只記住有結果的搜尋；失敗或查無結果時不記，使用者再按一次搜尋就會重試
         if (report.getRanking() != null && !report.getRanking().isEmpty()) {
             session.setAttribute("lastReport", report);
             session.setAttribute("lastQ", q);
-            session.setAttribute("lastMode", mode);
         } else {
             session.removeAttribute("lastReport");
         }
@@ -171,8 +165,7 @@ public class SearchController {
     /** 常用的領養網站（不管判斷結果都算領養平台）。 */
     private static final java.util.Set<String> TRUSTED_URLS = new java.util.HashSet<>();
     static {
-        for (Seed s : com.example.boogle.logic.SearchKeywordCommand.ADOPTION_SITES) TRUSTED_URLS.add(s.getUrl());
-        for (Seed s : com.example.boogle.logic.SearchKeywordCommand.CAT_ADOPTION_SITES) TRUSTED_URLS.add(s.getUrl());
+        for (Seed s : com.example.boogle.logic.AdoptionSites.all()) TRUSTED_URLS.add(s.getUrl());
     }
 
     /**
@@ -210,7 +203,7 @@ public class SearchController {
         return false;
     }
 
-    /** 哪些詞在所有網站都沒出現（「指定網站」裡找不到時，提示改用 Tavily）。 */
+    /** 哪些詞在所有網站都沒出現（結果頁會提示換個說法）。 */
     static List<String> missingEverywhere(List<Tree> trees, List<String> words) {
         List<String> missing = new ArrayList<>();
         for (String w : words) {
@@ -239,7 +232,6 @@ public class SearchController {
         model.addAttribute("topic", topic);
         model.addAttribute("topicWords", topicWords);
         model.addAttribute("topicMissing", topic ? missingEverywhere(all, topicWords) : List.of());
-        model.addAttribute("topicQuery", String.join(" ", topicWords) + " 寵物 狗 貓");
         model.addAttribute("topicTogether", topic && mentionedTogether(all, topicWords));
         List<Tree> platforms = adoptionPlatforms(all, showAll || topic, guide);
         boolean noPlatform = platforms.isEmpty() && !all.isEmpty();

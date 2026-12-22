@@ -92,9 +92,9 @@ public class TavilySearchCommand extends AbstractCommand {
 
     /** 要加進候選名單的常用領養網站：一律加 5 個領養網站；搜尋字提到貓（或狗貓都沒提）時，再加專門送養貓的網站。 */
     static List<Seed> trustedSites(Keyword... keywords) {
-        List<Seed> sites = new ArrayList<>(SearchKeywordCommand.ADOPTION_SITES);
+        List<Seed> sites = new ArrayList<>(AdoptionSites.COMMON);
         if (Species.wantedBy(java.util.Arrays.asList(keywords)).contains(Species.CAT)) {
-            sites.addAll(SearchKeywordCommand.CAT_ADOPTION_SITES);
+            sites.addAll(AdoptionSites.CAT);
         }
         return sites;
     }
@@ -154,7 +154,7 @@ public class TavilySearchCommand extends AbstractCommand {
 
     /**
      * 搜尋領養時，補上待認養清單才會用的詞，讓 Tavily 多找回收容所和協會的頁面、少找指南文章。
-     * 不是搜尋領養（例如只搜「狗 貓」）就不改。已經有的詞不重複加。
+     * 不是搜尋領養（例如搜「咖啡」這類題目字）就不改。已經有的詞不重複加。
      */
     static String withListingIntent(String query, boolean adoption) {
         if (!adoption || query.isEmpty()) return query;
